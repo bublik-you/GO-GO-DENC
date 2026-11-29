@@ -26,7 +26,7 @@ test("complete the visual story with real gestures, no dead ends or browser erro
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("./");
+  await page.goto("presentation.html");
   await scene(page, 1);
   await page.screenshot({ path: "test-results/01-cover.png" });
   await drag(page, [1130, 560], [1040, 395]);
@@ -134,7 +134,7 @@ test("complete the visual story with real gestures, no dead ends or browser erro
 test("presenter navigation, reset, pause, keyboard alternatives, and repeated transitions", async ({
   page,
 }) => {
-  await page.goto("./");
+  await page.goto("presentation.html");
   await page.getByRole("button", { name: "Перенести смысл в центр" }).focus();
   await page.keyboard.press("Enter");
   await scene(page, 2);
@@ -182,7 +182,7 @@ test("Android-sized touch: pinch, real pointer capture, long-press broom and can
     deviceScaleFactor: 1,
   });
   const page = await context.newPage();
-  await page.goto("./");
+  await page.goto("presentation.html");
   const cdp = await context.newCDPSession(page);
   const touch = async (
     type: string,
@@ -246,7 +246,7 @@ test("reduced motion, direct selection, portrait fit, docs and no external reque
     )
       external.push(r.url());
   });
-  await page.goto("./");
+  await page.goto("presentation.html");
   await page.getByRole("button", { name: "Режим выступающего" }).click();
   await page.getByLabel("Открыть сцену").selectOption("4");
   await scene(page, 5);
@@ -273,7 +273,7 @@ test("repeated input is guarded and stored values survive scene restoration", as
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("./");
+  await page.goto("presentation.html");
   await page.getByRole("button", { name: "Режим выступающего" }).click();
   await page.getByLabel("Открыть сцену").selectOption("2");
   await scene(page, 3);

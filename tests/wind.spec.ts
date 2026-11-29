@@ -1,0 +1,179 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const viewports = [
+  { width: 360, height: 740 },
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+];
+
+const nav = (page: Page) => page.getByRole("navigation", { name: "Основная навигация" });
+const visit = async (page: Page, section: string) => {
+  const item = nav(page).getByRole("button", { name: section, exact: true });
+  await item.click();
+  await expect(item).toHaveAttribute("aria-current", "page");
+};
+
+for (const viewport of viewports) {
+  test(`WIND and all sections fit at ${viewport.width}px`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+    await page.setViewportSize(viewport);
+    await page.goto("./");
+    await expect(page.getByRole("heading", { name: "WIND." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Операции по карте" })).toBeInViewport();
+    await expect(nav(page)).toBeInViewport({ ratio: 1 });
+    const dock = await nav(page).boundingBox();
+    const operations = await page.getByRole("region", { name: "Операции по карте" }).boundingBox();
+    const mascot = await page.getByRole("button", { name: "Нажать на WIND" }).boundingBox();
+    const moods = await page.getByRole("group", { name: "Характер WIND" }).boundingBox();
+    expect(operations!.y + operations!.height).toBeLessThanOrEqual(dock!.y);
+    expect(mascot!.y + mascot!.height).toBeLessThanOrEqual(moods!.y);
+    await page.screenshot({ path: test.info().outputPath("home.png"), animations: "disabled" });
+
+    const history = page.getByRole("region", { name: "История операций" });
+    await history.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+    await expect(history.getByRole("button", { name: /Пополнение/ })).toBeInViewport();
+
+    for (const section of ["Бюджет", "Задания", "Профиль", "WIND"]) {
+      await visit(page, section);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(section === "WIND" ? "WIND." : section);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+      await expect(nav(page)).toBeInViewport({ ratio: 1 });
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("all moods, demo chat and a local transaction answer", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  const moods = [
+    ["Лояльный", "loyal", "Как твои финансовые дела?"],
+    ["Дружелюбный", "friendly", "Посмотрим, куда сегодня ушли деньги?"],
+    ["Прямолинейный", "direct", "Новые расходы. Разберёмся?"],
+    ["Требовательный", "demanding", "Давай сверим покупки с твоим планом."],
+    ["Максимально строгий", "strict", "Бюджет изменился. Какие покупки были запланированы?"],
+  ];
+
+  for (const [label, mood, message] of moods) {
+    const button = page.getByRole("button", { name: label, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".wind-illustration")).toHaveAttribute("data-mood", mood);
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+  }
+  await expect(page.locator(".wind-lift")).toHaveCSS("animation-name", "none");
+  await page.getByRole("button", { name: "Нажать на WIND" }).click();
+  await expect(page.getByText("Выбери одну покупку и сравни её с планом.")).toBeVisible();
+  const openChat = page.getByRole("button", { name: "Открыть чат" });
+  await openChat.click();
+  const chat = page.getByRole("dialog", { name: "Чат с WIND" });
+  await expect(chat.getByText("Демонстрационный режим")).toBeVisible();
+  await chat.getByRole("textbox", { name: "Сообщение WIND" }).fill("Что было сегодня?");
+  await chat.getByRole("button", { name: "Отправить сообщение" }).click();
+  await expect(chat.getByRole("log")).toContainText("три покупки");
+  await page.keyboard.press("Escape");
+  await expect(chat).not.toBeVisible();
+  await expect(openChat).toBeFocused();
+
+  const market = page.getByRole("button", { name: /Маркетплейс/ });
+  await market.click();
+  const transaction = page.getByRole("dialog", { name: "Маркетплейс" });
+  await expect(transaction.getByText(/Она была запланирована/)).toBeVisible();
+  const spontaneous = transaction.getByRole("button", { name: "Нет, купил спонтанно" });
+  await spontaneous.click();
+  await expect(transaction.getByText(/Можем посмотреть в «Бюджете»/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Максимально строгий" })).toHaveAttribute("aria-pressed", "true");
+  await market.click();
+  await expect(spontaneous).toHaveAttribute("aria-pressed", "true");
+});
+
+test("WIND settings persist and suppress each feature", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("./");
+  await page.clock.fastForward(14_100);
+  await expect(page.getByText("Я рядом, если захочешь сверить покупку с планом.")).toBeVisible();
+
+  const settingsButton = page.getByRole("button", { name: "Настройки", exact: true });
+  await settingsButton.click();
+  const dialog = page.getByRole("dialog", { name: "Настройки", exact: true });
+  const switches = [
+    "Задавать вопросы о покупках",
+    "Предупреждать о превышении бюджета",
+    "Анализировать незапланированные расходы",
+    "Предлагать финансовые задания",
+    "Напоминать об обучении",
+    "Показывать ежедневные отчёты",
+    "Отправлять инициативные сообщения",
+  ];
+  for (const name of switches) await dialog.getByRole("switch", { name }).press("Space");
+  await dialog.getByRole("switch", { name: "Уменьшить анимацию" }).press("Space");
+  await page.reload();
+  await page.clock.fastForward(14_100);
+  await expect(page.getByText("Посмотрим, куда сегодня ушли деньги?")).toBeVisible();
+  await expect(page.locator(".wind-lift")).toHaveCSS("animation-name", "none");
+
+  await settingsButton.click();
+  for (const name of switches) await expect(dialog.getByRole("switch", { name })).not.toBeChecked();
+  await expect(dialog.getByRole("switch", { name: "Уменьшить анимацию" })).toBeChecked();
+  await dialog.getByRole("switch", { name: "Задавать вопросы о покупках" }).press("Space");
+  await dialog.getByRole("button", { name: "Закрыть" }).click();
+
+  const market = page.getByRole("button", { name: /Маркетплейс/ });
+  const transaction = page.getByRole("dialog", { name: "Маркетплейс" });
+  await market.click();
+  await transaction.getByRole("button", { name: "Нет, купил спонтанно" }).click();
+  await expect(transaction.getByText("Ответ сохранён в браузере.")).toBeVisible();
+  await transaction.getByRole("button", { name: "Закрыть" }).click();
+
+  await page.getByRole("button", { name: "Нажать на WIND" }).click();
+  await page.getByRole("button", { name: "Открыть чат" }).click();
+  const chat = page.getByRole("dialog", { name: "Чат с WIND" });
+  await expect(chat.getByRole("button", { name: "Что было сегодня?" })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Какое задание пройти?" })).toHaveCount(0);
+  await chat.getByRole("textbox", { name: "Сообщение WIND" }).fill("Что было сегодня?");
+  await chat.getByRole("button", { name: "Отправить сообщение" }).click();
+  await expect(chat.getByRole("log")).not.toContainText("три покупки");
+  await chat.getByRole("button", { name: "Закрыть" }).click();
+  await visit(page, "Бюджет");
+  await expect(page.getByLabel("Предупреждение WIND о бюджете")).toHaveCount(0);
+  await visit(page, "Задания");
+  await expect(page.getByLabel("Подсказка WIND")).toHaveCount(0);
+
+  await visit(page, "Профиль");
+  await page.getByRole("switch", { name: "Полностью отключить помощника" }).press("Space");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "WIND выключен" })).toBeVisible();
+  await market.click();
+  await expect(transaction.getByText(/Она была запланирована/)).toHaveCount(0);
+});
+
+test("the demo lesson can be retried and awards XP once across reloads", async ({ page }) => {
+  await page.goto("./");
+  await visit(page, "Задания");
+  await page.getByRole("button", { name: /Накопления/ }).click();
+  await expect(page.getByRole("dialog", { name: "Накопления" })).toContainText("В разработке");
+  await page.keyboard.press("Escape");
+  const lesson = page.getByRole("button", { name: /Финансовые привычки/ });
+  await lesson.click();
+  const exercise = page.getByRole("dialog", { name: "Финансовые привычки" });
+  await exercise.getByRole("radio", { name: /450/ }).check();
+  await exercise.getByRole("button", { name: "Проверить ответ" }).click();
+  await expect(exercise.getByRole("status")).toContainText("Попробуй вычесть");
+  await exercise.getByRole("radio", { name: /550/ }).check();
+  await exercise.getByRole("button", { name: "Проверить ответ" }).click();
+  await expect(exercise.getByRole("status")).toContainText("+60 XP");
+  await page.keyboard.press("Escape");
+  await expect(lesson).toContainText("Пройдено");
+  await visit(page, "Профиль");
+  await expect(page.getByText(/300\s*XP/, { exact: true })).toBeVisible();
+  await expect(page.getByText("Держу курс")).toBeVisible();
+  await page.reload();
+  await visit(page, "Профиль");
+  await expect(page.getByText(/300\s*XP/, { exact: true })).toBeVisible();
+});
