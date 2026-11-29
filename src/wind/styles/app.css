@@ -227,12 +227,50 @@ svg { flex-shrink: 0; }
 .sheet-close { inline-size: 2.75rem; block-size: 2.75rem; border-radius: var(--radius-small); }
 
 .settings-panel { display: grid; gap: var(--space-5); }
+.dialog-sheet--settings { inline-size: min(100%, 37rem); }
 .settings-group h3 {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin-block-end: var(--space-2);
   font-size: .9375rem;
+}
+
+.control-mode-details { container-type: inline-size; }
+.control-mode-options {
+  display: grid;
+  gap: .375rem;
+  padding: .375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-medium);
+  background: var(--surface-soft);
+}
+.control-mode-options button {
+  display: grid;
+  grid-template-columns: 3.125rem minmax(0, 1fr);
+  align-items: center;
+  gap: .2rem .5rem;
+  padding: .5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: transparent;
+  text-align: start;
+  transition: background var(--motion-quick), border-color var(--motion-quick);
+}
+.control-mode-options button:hover { border-color: #a4ab92; }
+.control-mode-options button[aria-pressed="true"] { border-color: #9eba55; background: var(--accent-soft); }
+.control-mode-options .wind-illustration { grid-row: span 2; inline-size: 100%; }
+.control-mode-options strong { display: flex; align-items: baseline; gap: .35rem; font-size: .875rem; line-height: 1.21; }
+.control-mode-options button > span { color: var(--muted); font-size: .75rem; line-height: 1.3; }
+.control-mode-dot { flex: 0 0 .55rem; block-size: .55rem; border-radius: 50%; }
+.control-mode-example { margin-block-start: .65rem; padding: .65rem .8rem; border-inline-start: 3px solid #a4c834; background: var(--canvas); }
+.control-mode-example > span { color: var(--muted); font-size: .75rem; font-weight: var(--weight-label); }
+.control-mode-example p { font-size: .875rem; animation: speech-enter var(--motion-standard) var(--ease-out) both; }
+
+@container (min-width: 27rem) {
+  .control-mode-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .control-mode-options button { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .control-mode-options .wind-illustration { grid-row: auto; inline-size: 3.75rem; }
 }
 
 .settings-toggle {

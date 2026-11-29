@@ -1,9 +1,12 @@
 import { Hand, MessageCircle } from "lucide-react";
+import { transactionCategories, type ExpenseCategory } from "../data/transactions";
 
-export function SpeechBubble({ message, tone, revision, chatOffered, onTap, onChat }: {
+export function SpeechBubble({ message, tone, revision, category, overBudget, chatOffered, onTap, onChat }: {
   message: string;
   tone: string;
   revision: string;
+  category?: ExpenseCategory;
+  overBudget?: boolean;
   chatOffered: boolean;
   onTap: () => void;
   onChat: () => void;
@@ -14,6 +17,7 @@ export function SpeechBubble({ message, tone, revision, chatOffered, onTap, onCh
         <span className="speech-tone">{tone}</span>
         <div className="speech-live" aria-live="polite" aria-atomic="true">
           <p key={revision}>{message}</p>
+          {category && <span className="speech-category" data-over-budget={overBudget || undefined}>{transactionCategories[category]}</span>}
         </div>
       </div>
       <button className="speech-action" type="button" onClick={chatOffered ? onChat : onTap}

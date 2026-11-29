@@ -1,13 +1,13 @@
 import { ArrowDownLeft, ArrowUpRight, CircleAlert, Headphones, Luggage, Wallet } from "lucide-react";
 import { BudgetChart } from "../components/BudgetChart";
-import { budget, goals } from "../data/budget";
+import { budget, goals, overBudgetCategories } from "../data/budget";
 import { formatRubles } from "../data/transactions";
 import { windMessages, type WindPreferences } from "../data/wind";
 
 const goalIcons = { headphones: Headphones, trip: Luggage };
 
 export function BudgetPage({ preferences }: { preferences: WindPreferences }) {
-  const overPlan = budget.subscriptionExpenses - budget.subscriptionLimit;
+  const subscriptions = overBudgetCategories.find(({ category }) => category === "subscriptions");
 
   return (
     <div className="app-page budget-page">
@@ -34,10 +34,10 @@ export function BudgetPage({ preferences }: { preferences: WindPreferences }) {
           <dd>{formatRubles(budget.monthBalance)}</dd>
         </div>
       </dl>
-      {!preferences.assistantOff && preferences.budgetAlerts && overPlan > 0 && (
+      {!preferences.assistantOff && preferences.budgetAlerts && subscriptions && (
         <aside className="budget-notice" aria-label="Предупреждение WIND о бюджете">
           <CircleAlert size={21} aria-hidden="true" />
-          <div><strong>WIND заметил</strong><p>{windMessages.budgetAlert(overPlan)}</p></div>
+          <div><strong>WIND заметил</strong><p>{windMessages.budgetAlert(subscriptions.amount - subscriptions.limit)}</p></div>
         </aside>
       )}
       <div className="budget-lower">

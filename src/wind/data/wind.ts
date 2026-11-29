@@ -1,33 +1,40 @@
 import { formatRubles, transactions } from "./transactions";
 
-export const moods = [
+export const controlModes = [
   {
-    id: "loyal", emoji: "😇", label: "Лояльный",
-    lines: ["Как твои финансовые дела?", "С какой покупки начнём? Можно выбрать любую."],
-  },
-  {
-    id: "friendly", emoji: "🙂", label: "Дружелюбный",
+    id: "supportive", emoji: "🙂", label: "Поддерживающий", color: "#79a935",
+    description: "Мягкие вопросы и спокойные подсказки.",
+    preview: "Эту покупку мы не планировали. Хочешь посмотреть, как она повлияла на бюджет?",
+    face: "surprised", pause: 18_000,
     lines: ["Посмотрим, куда сегодня ушли деньги?", "Есть покупка, которая тебя удивила? Давай посмотрим."],
   },
   {
-    id: "direct", emoji: "😐", label: "Прямолинейный",
-    lines: ["Новые расходы. Разберёмся?", "Выбери операцию, которую хочешь разобрать."],
-  },
-  {
-    id: "demanding", emoji: "😠", label: "Требовательный",
+    id: "demanding", emoji: "🤔", label: "Требовательный", color: "#dfa829",
+    description: "Сверка с лимитом и конкретные предложения.",
+    preview: "Покупка вне плана. Проверим, сколько осталось в этой категории?",
+    face: "serious", pause: 15_000,
     lines: ["Давай сверим покупки с твоим планом.", "С какой категории начнём сверку?"],
   },
   {
-    id: "strict", emoji: "😈", label: "Максимально строгий",
-    lines: ["Бюджет изменился. Какие покупки были запланированы?", "Выбери одну покупку и сравни её с планом."],
+    id: "maximum", emoji: "🧐", label: "Максимальный контроль", color: "#db7058",
+    description: "Подробный разбор отклонений и план корректировки.",
+    preview: "Мы вышли за запланированный бюджет. Предлагаю пересмотреть оставшиеся расходы.",
+    face: "angry", pause: 12_000,
+    lines: ["Сверим лимиты и найдём расходы, которые стоит проверить.", "Выбери одну покупку и сравни её с планом."],
   },
 ] as const;
 
-export type Mood = (typeof moods)[number]["id"];
-export const defaultMood: Mood = "friendly";
+export type ControlMode = (typeof controlModes)[number]["id"];
+export const defaultControlMode: ControlMode = "supportive";
 
-export function readMood(value: unknown): Mood {
-  return moods.find(({ id }) => id === value)?.id ?? defaultMood;
+export function getControlMode(mode: ControlMode) {
+  return controlModes.find(({ id }) => id === mode)!;
+}
+
+export function readControlMode(value: unknown): ControlMode {
+  if (value === "strict") return "maximum";
+  if (value === "direct") return "demanding";
+  return controlModes.find(({ id }) => id === value)?.id ?? defaultControlMode;
 }
 
 export const defaultPreferences = {
@@ -53,7 +60,7 @@ export const windSettings: {
   { id: "budgetAlerts", label: "Предупреждать о превышении бюджета", description: "Показывать заметку рядом с расходами." },
   { id: "analyzeUnplanned", label: "Анализировать незапланированные расходы", description: "Предлагать сверку с бюджетом после ответа." },
   { id: "offerTasks", label: "Предлагать финансовые задания", description: "Предлагать упражнение в чате." },
-  { id: "learningReminders", label: "Напоминать об обучении", description: "Показывать подсказки на маршруте." },
+  { id: "learningReminders", label: "Напоминать об обучении", description: "Показывать подсказки в финансовом городе." },
   { id: "dailyReports", label: "Показывать ежедневные отчёты", description: "Давать сводку за сегодня в чате." },
   { id: "initiativeMessages", label: "Отправлять инициативные сообщения", description: "Иногда начинать разговор на главном экране." },
 ];
@@ -75,10 +82,8 @@ const spentToday = today.reduce((sum, { amount }) => sum + amount, 0);
 
 export const windMessages = {
   initiative: "Я рядом, если захочешь сверить покупку с планом.",
-  unplanned: "Можем посмотреть в «Бюджете», сколько ещё осталось на эту категорию.",
   budgetAlert: (amount: number) => `Подписки на ${formatRubles(amount)} выше плана на месяц.`,
-  learningFirst: "По пути есть короткая задача. Её можно решить за минуту.",
-  learningComplete: "Задача решена. Твой результат уже в профиле.",
+  learningFirst: "В магазине привычек есть короткая задача на остаток бюджета.",
   chatWelcome: "Привет! Что разберём?",
   dailyPrompt: "Что было сегодня?",
   dailyReport: `Сегодня в истории три покупки на ${formatRubles(spentToday)}. Самая крупная — маркетплейс.`,

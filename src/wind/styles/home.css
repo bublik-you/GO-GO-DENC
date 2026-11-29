@@ -49,6 +49,7 @@
 }
 
 .wind-identity h1 {
+  position: relative;
   font-size: clamp(2rem, 9vw, 3rem);
   font-weight: var(--weight-display);
   letter-spacing: -.08em;
@@ -56,6 +57,7 @@
 }
 
 .wind-identity h1 span { color: var(--accent); }
+.wind-identity .wind-title-lines { position: absolute; inset-inline-start: 100%; inset-block-start: -.25em; }
 
 .wind-stage {
   position: relative;
@@ -105,93 +107,6 @@
   block-size: 100%;
 }
 
-.wind-illustration {
-  display: block;
-  inline-size: 100%;
-  overflow: visible;
-  --float-duration: 4s;
-  --float-offset: -6px;
-  --float-roll: -1.5deg;
-  --arm-wave: -11deg;
-  --brow-left-y: 0px;
-  --brow-right-y: 0px;
-  --brow-left-tilt: -8deg;
-  --brow-right-tilt: 9deg;
-  --eye-left-y: 0px;
-  --eye-right-y: 0px;
-  --eye-left-scale: 1;
-  --eye-right-scale: 1;
-  --eye-left-tilt: -7deg;
-  --eye-right-tilt: 5deg;
-  --pupil-x: 0px;
-}
-
-.wind-sticker-edge { fill: var(--canvas); stroke: var(--canvas); stroke-width: 12; }
-.wind-limb-edge { fill: none; stroke: var(--canvas); stroke-width: 17; }
-.wind-limb { fill: none; stroke: var(--ink); stroke-width: 9; }
-
-.wind-lift, .wind-jump {
-  transform-box: fill-box;
-  transform-origin: 54% 94%;
-}
-
-.wind-lift { animation: wind-float var(--float-duration) ease-in-out infinite; }
-.wind-jump { animation: wind-hop 460ms var(--ease-out) both; }
-.wind-arm { transform-box: fill-box; }
-.wind-arm--left { transform-origin: right top; animation: wind-wave calc(var(--float-duration) * 1.22) ease-in-out infinite; }
-.wind-arm--right { transform-origin: left bottom; animation: wind-wave var(--float-duration) ease-in-out infinite reverse; }
-.wind-ground { transform-box: fill-box; transform-origin: center; animation: wind-shadow var(--float-duration) ease-in-out infinite; }
-
-.wind-eye, .wind-brow, .wind-pupil, .wind-mouth, .wind-blink {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.wind-eye, .wind-brow, .wind-pupil { transition: transform var(--motion-standard) var(--ease-out); }
-.wind-eye--left { transform: translateY(var(--eye-left-y)) rotate(var(--eye-left-tilt)) scaleY(var(--eye-left-scale)); }
-.wind-eye--right { transform: translateY(var(--eye-right-y)) rotate(var(--eye-right-tilt)) scaleY(var(--eye-right-scale)); }
-.wind-pupil { transform: translateX(var(--pupil-x)); }
-.wind-brow { fill: none; stroke: var(--ink); stroke-width: 4.6; }
-.wind-brow--left { transform: translateY(var(--brow-left-y)) rotate(var(--brow-left-tilt)); }
-.wind-brow--right { transform: translateY(var(--brow-right-y)) rotate(var(--brow-right-tilt)); }
-.wind-blink { animation: wind-blink 5.9s linear infinite; }
-.wind-mouth { opacity: 0; transform: translateY(2px); transition: opacity var(--motion-quick), transform var(--motion-standard); }
-
-.wind-illustration[data-mood="loyal"] {
-  --float-duration: 5.6s; --float-offset: -8px; --float-roll: 1.3deg; --arm-wave: -7deg;
-  --brow-left-y: -3px; --brow-right-y: -4px; --brow-left-tilt: -14deg; --brow-right-tilt: 9deg;
-  --eye-left-y: -2px; --eye-right-y: -2px; --eye-left-scale: 1.08; --eye-right-scale: 1.04;
-}
-
-.wind-illustration[data-mood="direct"] {
-  --float-duration: 5s; --float-offset: -4px; --float-roll: 0deg; --arm-wave: -4deg;
-  --brow-left-y: 4px; --brow-right-y: 2px; --brow-left-tilt: 0deg; --brow-right-tilt: -4deg;
-  --eye-left-y: 3px; --eye-right-y: 1px; --eye-left-scale: .79; --eye-right-scale: .79;
-  --eye-left-tilt: 0deg; --eye-right-tilt: 0deg; --pupil-x: -2px;
-}
-
-.wind-illustration[data-mood="demanding"] {
-  --float-duration: 3.6s; --float-offset: -4px; --float-roll: -1deg; --arm-wave: -8deg;
-  --brow-left-y: 7px; --brow-right-y: 7px; --brow-left-tilt: 21deg; --brow-right-tilt: -23deg;
-  --eye-left-y: 3px; --eye-right-y: 3px; --eye-left-scale: .73; --eye-right-scale: .76;
-  --eye-left-tilt: 9deg; --eye-right-tilt: -8deg; --pupil-x: -1px;
-}
-
-.wind-illustration[data-mood="strict"] {
-  --float-duration: 3.2s; --float-offset: -3px; --float-roll: 2deg; --arm-wave: -3deg;
-  --brow-left-y: 8px; --brow-right-y: 6px; --brow-left-tilt: 27deg; --brow-right-tilt: -29deg;
-  --eye-left-y: 4px; --eye-right-y: 1px; --eye-left-scale: .62; --eye-right-scale: .67;
-  --eye-left-tilt: 13deg; --eye-right-tilt: -11deg; --pupil-x: -3px;
-}
-
-[data-mood="loyal"] .wind-mouth--loyal,
-[data-mood="friendly"] .wind-mouth--friendly,
-[data-mood="direct"] .wind-mouth--direct,
-[data-mood="demanding"] .wind-mouth--demanding,
-[data-mood="strict"] .wind-mouth--strict { opacity: 1; transform: none; }
-
-.wind-illustration[data-miniature] * { animation: none; }
-
 .wind-speech {
   grid-area: speech;
   position: relative;
@@ -240,6 +155,17 @@
   letter-spacing: -.025em;
   animation: speech-enter var(--motion-standard) var(--ease-out) both;
 }
+.speech-category {
+  display: inline-block;
+  margin-block-start: .4rem;
+  padding: .16rem .5rem;
+  border-radius: var(--radius-pill);
+  background: #e8efd5;
+  color: #465b27;
+  font-size: .75rem;
+  font-weight: var(--weight-bold);
+}
+.speech-category[data-over-budget] { background: #ffe9bf; color: #654417; }
 .speech-action {
   grid-area: action;
   display: inline-flex;
@@ -384,28 +310,6 @@
 }
 .wind-question svg { margin-block-start: 1px; color: var(--positive); }
 
-@keyframes wind-float {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  50% { transform: translateY(var(--float-offset)) rotate(var(--float-roll)); }
-}
-@keyframes wind-wave {
-  0%, 100% { transform: rotate(0); }
-  48% { transform: rotate(var(--arm-wave)); }
-}
-@keyframes wind-shadow {
-  0%, 100% { transform: scaleX(1); opacity: .45; }
-  50% { transform: scaleX(.9); opacity: .29; }
-}
-@keyframes wind-blink {
-  0%, 42%, 47%, 79%, 84%, 100% { transform: scaleY(1); }
-  44%, 81% { transform: scaleY(.13); }
-}
-@keyframes wind-hop {
-  0%, 100% { transform: translateY(0) scale(1); }
-  15% { transform: translateY(4px) scale(1.05, .95); }
-  48% { transform: translateY(-18px) scale(.97, 1.04); }
-  80% { transform: translateY(2px) scale(1.025, .98); }
-}
 @keyframes speech-enter {
   from { opacity: .4; transform: translateY(.25rem); }
   to { opacity: 1; transform: translateY(0); }

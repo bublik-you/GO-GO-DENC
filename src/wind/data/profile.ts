@@ -4,7 +4,7 @@ export const profile = {
   xp: 240,
   nextLevelXp: 400,
   achievements: [
-    { id: "first", title: "Первые шаги", description: "Пройден первый урок" },
-    { id: "habits", title: "Держу курс", description: "Решено задание про расходы" },
+    { id: "first", lesson: "budget-intro", title: "Первые шаги", description: "Пройден первый урок" },
+    { id: "habits", lesson: "habits", title: "Держу курс", description: "Решено задание про расходы" },
   ],
 } as const;

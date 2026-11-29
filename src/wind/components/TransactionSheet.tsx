@@ -3,21 +3,24 @@ import {
   formatRubles, signedAmount, transactionAnswerOptions, transactionCategories,
   type Transaction, type TransactionAnswer,
 } from "../data/transactions";
-import { windMessages, type WindPreferences } from "../data/wind";
+import type { ControlMode, WindPreferences } from "../data/wind";
+import { reactionFor } from "../data/windReactions";
 import { CategoryIcon } from "./TransactionList";
 import { DialogSheet } from "./DialogSheet";
 
-export function TransactionSheet({ transaction, answer, preferences, onAnswer, onClose }: {
+export function TransactionSheet({ transaction, answer, preferences, mode, onAnswer, onClose }: {
   transaction: Transaction;
   answer?: TransactionAnswer;
   preferences: WindPreferences;
+  mode: ControlMode;
   onAnswer: (answer: TransactionAnswer) => void;
   onClose: () => void;
 }) {
   const { date, time, category, type, amount } = transaction;
   const isIncome = type === "income";
   const showQuestion = !preferences.assistantOff && preferences.purchaseQuestions;
-  const analysis = answer === "spontaneous" && !isIncome && preferences.analyzeUnplanned;
+  const analysis = answer === "spontaneous"
+    ? reactionFor({ type: "purchase", transaction, planned: false }, mode, preferences)?.message : undefined;
   const question = isIncome
     ? `Пополнение на ${formatRubles(amount)}. Ты его планировал?`
     : `Покупка на ${formatRubles(amount)}. Она была запланирована?`;
@@ -43,7 +46,7 @@ export function TransactionSheet({ transaction, answer, preferences, onAnswer, o
             ))}
           </div>
           <div aria-live="polite">
-            {answer && <p className="answer-status">{analysis ? windMessages.unplanned : "Ответ сохранён в браузере."}</p>}
+            {answer && <p className="answer-status">{analysis ?? "Ответ сохранён в браузере."}</p>}
           </div>
         </section>
       )}
