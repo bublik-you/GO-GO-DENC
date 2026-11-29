@@ -1,12 +1,10 @@
 import { Medal, Trophy, UserRound } from "lucide-react";
 import { SettingsPanel, type SettingsProps } from "../components/SettingsPanel";
-import { completedLessonCount, habitsExercise, lessonCount } from "../data/lessons";
+import { getLearningSummary, topicCount, type LearningProgress } from "../data/lessons";
 import { profile } from "../data/profile";
 
-export function ProfilePage({ complete, settings }: { complete: boolean; settings: SettingsProps }) {
-  const xp = profile.xp + (complete ? habitsExercise.reward : 0);
-  const achievements = profile.achievements.filter(({ id }) => id === "first" || complete);
-  const finished = completedLessonCount(complete);
+export function ProfilePage({ progress, settings }: { progress: LearningProgress; settings: SettingsProps }) {
+  const { xp, completedTopics, achievements } = getLearningSummary(progress);
 
   return (
     <div className="app-page profile-page">
@@ -27,8 +25,8 @@ export function ProfilePage({ complete, settings }: { complete: boolean; setting
           <section className="content-card">
             <h2>Прогресс обучения</h2>
             <div className="profile-progress">
-              <span>Пройдено тем <strong>{finished} из {lessonCount}</strong></span>
-              <progress value={finished} max={lessonCount} aria-label="Пройдено тем" />
+              <span>Пройдено тем <strong>{completedTopics} из {topicCount}</strong></span>
+              <progress value={completedTopics} max={topicCount} aria-label="Пройдено тем" />
               <span>До уровня {profile.level + 1} <strong>{xp} / {profile.nextLevelXp} XP</strong></span>
               <progress value={xp} max={profile.nextLevelXp} aria-label="Очки до следующего уровня" />
             </div>

@@ -1,12 +1,20 @@
 import type { ExpenseCategory } from "./transactions";
 
-export const budgetCategories: { category: ExpenseCategory; amount: number; color: string }[] = [
-  { category: "groceries", amount: 8640, color: "var(--chart-groceries)" },
-  { category: "shopping", amount: 6420, color: "var(--chart-shopping)" },
-  { category: "transport", amount: 2580, color: "var(--chart-transport)" },
-  { category: "cafe", amount: 2360, color: "var(--chart-cafe)" },
-  { category: "subscriptions", amount: 1700, color: "var(--chart-subscriptions)" },
-];
+export const budgetCategories = [
+  { category: "groceries", amount: 8640, limit: 10000, color: "var(--chart-groceries)" },
+  { category: "shopping", amount: 6420, limit: 7000, color: "var(--chart-shopping)" },
+  { category: "transport", amount: 2580, limit: 3100, color: "var(--chart-transport)" },
+  { category: "cafe", amount: 2360, limit: 3200, color: "var(--chart-cafe)" },
+  { category: "subscriptions", amount: 1700, limit: 1500, color: "var(--chart-subscriptions)" },
+] satisfies { category: ExpenseCategory; amount: number; limit: number; color: string }[];
+
+export function getCategoryBudget(category: ExpenseCategory) {
+  // Monthly demo totals already include the entries shown in card history.
+  const item = budgetCategories.find((entry) => entry.category === category);
+  return item && { ...item, remaining: item.limit - item.amount };
+}
+
+export const overBudgetCategories = budgetCategories.filter(({ amount, limit }) => amount > limit);
 
 const income = 38400;
 const expenses = budgetCategories.reduce((sum, entry) => sum + entry.amount, 0);
@@ -18,8 +26,6 @@ export const budget = {
   expenses,
   monthBalance: income - expenses,
   available: openingBalance + income - expenses,
-  subscriptionLimit: 1500,
-  subscriptionExpenses: budgetCategories.find(({ category }) => category === "subscriptions")!.amount,
 };
 
 export const goals = [

@@ -28,9 +28,9 @@ for (const viewport of viewports) {
     const dock = await nav(page).boundingBox();
     const operations = await page.getByRole("region", { name: "Операции по карте" }).boundingBox();
     const mascot = await page.getByRole("button", { name: "Нажать на WIND" }).boundingBox();
-    const moods = await page.getByRole("group", { name: "Характер WIND" }).boundingBox();
+    const modes = await page.getByRole("group", { name: "Режим контроля расходов" }).boundingBox();
     expect(operations!.y + operations!.height).toBeLessThanOrEqual(dock!.y);
-    expect(mascot!.y + mascot!.height).toBeLessThanOrEqual(moods!.y);
+    expect(mascot!.y + mascot!.height).toBeLessThanOrEqual(modes!.y);
     await page.screenshot({ path: test.info().outputPath("home.png"), animations: "disabled" });
 
     const history = page.getByRole("region", { name: "История операций" });
@@ -39,33 +39,48 @@ for (const viewport of viewports) {
 
     for (const section of ["Бюджет", "Задания", "Профиль", "WIND"]) {
       await visit(page, section);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(section === "WIND" ? "WIND." : section);
+      const titles: Record<string, string> = { WIND: "WIND.", Задания: "Финансовый город" };
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titles[section] ?? section);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
       await expect(nav(page)).toBeInViewport({ ratio: 1 });
+      if (section === "Задания") {
+        const cityMap = page.getByRole("region", { name: "Карта финансового города" });
+        await expect(cityMap).toBeInViewport();
+        const cityBounds = await cityMap.boundingBox();
+        expect(cityBounds!.y + cityBounds!.height).toBeLessThanOrEqual(dock!.y);
+        await page.screenshot({ path: test.info().outputPath("city.png"), animations: "disabled" });
+      }
     }
     expect(errors).toEqual([]);
   });
 }
 
-test("all moods, demo chat and a local transaction answer", async ({ page }) => {
+test("both mode selectors share one persistent preference and chat still works", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
-  const moods = [
-    ["Лояльный", "loyal", "Как твои финансовые дела?"],
-    ["Дружелюбный", "friendly", "Посмотрим, куда сегодня ушли деньги?"],
-    ["Прямолинейный", "direct", "Новые расходы. Разберёмся?"],
+  const modes = [
+    ["Поддерживающий", "supportive", "Посмотрим, куда сегодня ушли деньги?"],
     ["Требовательный", "demanding", "Давай сверим покупки с твоим планом."],
-    ["Максимально строгий", "strict", "Бюджет изменился. Какие покупки были запланированы?"],
+    ["Максимальный контроль", "maximum", "Сверим лимиты и найдём расходы, которые стоит проверить."],
   ];
 
-  for (const [label, mood, message] of moods) {
+  for (const [label, mode, message] of modes) {
     const button = page.getByRole("button", { name: label, exact: true });
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".wind-illustration")).toHaveAttribute("data-mood", mood);
+    await expect(page.locator(".wind-showcase")).toHaveAttribute("data-control-mode", mode);
+    await expect(page.locator(".wind-stage .wind-illustration")).toHaveAttribute("data-emotion", "calm");
     await expect(page.getByText(message, { exact: true })).toBeVisible();
   }
+  await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Настройки", exact: true });
+  await expect(settings.getByRole("button", { name: "Максимальный контроль" })).toHaveAttribute("aria-pressed", "true");
+  await settings.getByRole("button", { name: "Требовательный" }).click();
+  await expect(settings.getByText(/Покупка вне плана\. Проверим/)).toBeVisible();
+  await settings.getByRole("button", { name: "Закрыть" }).click();
+  await expect(page.getByRole("button", { name: "Требовательный" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Максимальный контроль" }).click();
   await expect(page.locator(".wind-lift")).toHaveCSS("animation-name", "none");
   await page.getByRole("button", { name: "Нажать на WIND" }).click();
   await expect(page.getByText("Выбери одну покупку и сравни её с планом.")).toBeVisible();
@@ -86,17 +101,57 @@ test("all moods, demo chat and a local transaction answer", async ({ page }) => 
   await expect(transaction.getByText(/Она была запланирована/)).toBeVisible();
   const spontaneous = transaction.getByRole("button", { name: "Нет, купил спонтанно" });
   await spontaneous.click();
-  await expect(transaction.getByText(/Можем посмотреть в «Бюджете»/)).toBeVisible();
+  await expect(transaction.getByText(/Покупка вне плана\. Осталось 580/)).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Максимально строгий" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Максимальный контроль" })).toHaveAttribute("aria-pressed", "true");
   await market.click();
   await expect(spontaneous).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the purchase context selects each mode's temporary emotion and respects a skipped answer", async ({ page }) => {
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  const wind = page.locator(".wind-stage .wind-illustration");
+  const market = page.getByRole("button", { name: /Маркетплейс/ });
+  const details = page.getByRole("dialog", { name: "Маркетплейс" });
+  for (const [label, emotion, effect] of [
+    ["Поддерживающий", "surprised", "question"],
+    ["Требовательный", "serious", "alert"],
+    ["Максимальный контроль", "angry", "alert"],
+  ]) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await market.click();
+    await details.getByRole("button", { name: "Не хочу отвечать" }).click();
+    await details.getByRole("button", { name: "Нет, купил спонтанно" }).click();
+    await details.getByRole("button", { name: "Закрыть" }).click();
+    await expect(wind).toHaveAttribute("data-emotion", emotion);
+    await expect(wind.locator("[data-effect]")).toHaveAttribute("data-effect", effect);
+    await page.clock.fastForward(4500);
+    await expect(wind).toHaveAttribute("data-emotion", "calm");
+  }
+  await market.click();
+  await details.getByRole("button", { name: "Да, была запланирована" }).click();
+  await details.getByRole("button", { name: "Не хочу отвечать" }).click();
+  await details.getByRole("button", { name: "Закрыть" }).click();
+  await expect(wind).toHaveAttribute("data-emotion", "calm");
+
+  await page.getByRole("button", { name: /Кофейня/ }).click();
+  await page.getByRole("button", { name: "Да, была запланирована" }).click();
+  await page.getByRole("button", { name: "Закрыть" }).click();
+  await expect(wind).toHaveAttribute("data-emotion", "happy");
+  await expect(wind.locator("[data-effect]")).toHaveAttribute("data-effect", "sun");
+  await page.clock.fastForward(4500);
+  await page.getByRole("button", { name: /Пополнение/ }).click();
+  await page.getByRole("button", { name: "Закрыть" }).click();
+  await expect(wind).toHaveAttribute("data-emotion", "curious");
+  await expect(wind.locator("[data-effect]")).toHaveAttribute("data-effect", "plus");
 });
 
 test("WIND settings persist and suppress each feature", async ({ page }) => {
   await page.clock.install();
   await page.goto("./");
-  await page.clock.fastForward(14_100);
+  await page.clock.fastForward(18_100);
   await expect(page.getByText("Я рядом, если захочешь сверить покупку с планом.")).toBeVisible();
 
   const settingsButton = page.getByRole("button", { name: "Настройки", exact: true });
@@ -114,7 +169,7 @@ test("WIND settings persist and suppress each feature", async ({ page }) => {
   for (const name of switches) await dialog.getByRole("switch", { name }).press("Space");
   await dialog.getByRole("switch", { name: "Уменьшить анимацию" }).press("Space");
   await page.reload();
-  await page.clock.fastForward(14_100);
+  await page.clock.fastForward(18_100);
   await expect(page.getByText("Посмотрим, куда сегодня ушли деньги?")).toBeVisible();
   await expect(page.locator(".wind-lift")).toHaveCSS("animation-name", "none");
 
@@ -130,6 +185,7 @@ test("WIND settings persist and suppress each feature", async ({ page }) => {
   await transaction.getByRole("button", { name: "Нет, купил спонтанно" }).click();
   await expect(transaction.getByText("Ответ сохранён в браузере.")).toBeVisible();
   await transaction.getByRole("button", { name: "Закрыть" }).click();
+  await expect(page.locator(".wind-stage .wind-illustration")).toHaveAttribute("data-emotion", "calm");
 
   await page.getByRole("button", { name: "Нажать на WIND" }).click();
   await page.getByRole("button", { name: "Открыть чат" }).click();
@@ -151,29 +207,7 @@ test("WIND settings persist and suppress each feature", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "WIND выключен" })).toBeVisible();
   await market.click();
   await expect(transaction.getByText(/Она была запланирована/)).toHaveCount(0);
-});
-
-test("the demo lesson can be retried and awards XP once across reloads", async ({ page }) => {
-  await page.goto("./");
+  await transaction.getByRole("button", { name: "Закрыть" }).click();
   await visit(page, "Задания");
-  await page.getByRole("button", { name: /Накопления/ }).click();
-  await expect(page.getByRole("dialog", { name: "Накопления" })).toContainText("В разработке");
-  await page.keyboard.press("Escape");
-  const lesson = page.getByRole("button", { name: /Финансовые привычки/ });
-  await lesson.click();
-  const exercise = page.getByRole("dialog", { name: "Финансовые привычки" });
-  await exercise.getByRole("radio", { name: /450/ }).check();
-  await exercise.getByRole("button", { name: "Проверить ответ" }).click();
-  await expect(exercise.getByRole("status")).toContainText("Попробуй вычесть");
-  await exercise.getByRole("radio", { name: /550/ }).check();
-  await exercise.getByRole("button", { name: "Проверить ответ" }).click();
-  await expect(exercise.getByRole("status")).toContainText("+60 XP");
-  await page.keyboard.press("Escape");
-  await expect(lesson).toContainText("Пройдено");
-  await visit(page, "Профиль");
-  await expect(page.getByText(/300\s*XP/, { exact: true })).toBeVisible();
-  await expect(page.getByText("Держу курс")).toBeVisible();
-  await page.reload();
-  await visit(page, "Профиль");
-  await expect(page.getByText(/300\s*XP/, { exact: true })).toBeVisible();
+  await expect(page.locator(".city-guide")).toHaveCount(0);
 });

@@ -1,0 +1,138 @@
+.wind-illustration {
+  --float-duration: 3.8s;
+  --float-offset: -6px;
+  --float-roll: -1.5deg;
+  --arm-wave: -8deg;
+  --brow-left-y: 0px;
+  --brow-right-y: 0px;
+  --brow-left-tilt: -8deg;
+  --brow-right-tilt: 9deg;
+  --eye-left-y: 0px;
+  --eye-right-y: 0px;
+  --eye-left-scale: 1;
+  --eye-right-scale: 1;
+  --eye-left-tilt: -7deg;
+  --eye-right-tilt: 5deg;
+  --pupil-x: 0px;
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+}
+
+.wind-sticker-edge { fill: var(--canvas); stroke: var(--canvas); stroke-width: 12; }
+.wind-limb-edge { fill: none; stroke: var(--canvas); stroke-width: 17; }
+.wind-limb { fill: none; stroke: var(--ink); stroke-width: 9; }
+
+.wind-lift, .wind-body, .wind-feet { transform-box: fill-box; transform-origin: 54% 94%; }
+.wind-lift { animation: wind-float var(--float-duration) ease-in-out infinite; }
+.wind-body[data-tapped] { animation: wind-hop 460ms var(--ease-out) both; }
+.wind-feet { animation: wind-step var(--float-duration) ease-in-out infinite; }
+.wind-arm { transform-box: fill-box; transition: opacity var(--motion-standard); }
+.wind-arm--left { transform-origin: right top; animation: wind-wave calc(var(--float-duration) * 1.22) ease-in-out infinite; }
+.wind-arm--right { transform-origin: left bottom; animation: wind-wave var(--float-duration) ease-in-out infinite reverse; }
+.wind-crossed-arms { opacity: 0; transition: opacity var(--motion-standard); }
+.wind-ground { transform-box: fill-box; transform-origin: center; animation: wind-shadow var(--float-duration) ease-in-out infinite; }
+
+.wind-eye, .wind-brow, .wind-pupil, .wind-mouth, .wind-blink { transform-box: fill-box; transform-origin: center; }
+.wind-eye, .wind-brow, .wind-pupil { transition: transform var(--motion-standard) var(--ease-out); }
+.wind-eye--left { transform: translateY(var(--eye-left-y)) rotate(var(--eye-left-tilt)) scaleY(var(--eye-left-scale)); }
+.wind-eye--right { transform: translateY(var(--eye-right-y)) rotate(var(--eye-right-tilt)) scaleY(var(--eye-right-scale)); }
+.wind-pupil { transform: translateX(var(--pupil-x)); }
+.wind-brow { fill: none; stroke: var(--ink); stroke-width: 4.6; }
+.wind-brow--left { transform: translateY(var(--brow-left-y)) rotate(var(--brow-left-tilt)); }
+.wind-brow--right { transform: translateY(var(--brow-right-y)) rotate(var(--brow-right-tilt)); }
+.wind-blink { animation: wind-blink 5.9s linear infinite; }
+.wind-mouth { opacity: 0; transform: translateY(2px); transition: opacity var(--motion-quick), transform var(--motion-standard); }
+
+.wind-illustration:is([data-emotion="surprised"], [data-emotion="curious"]) {
+  --float-roll: 4deg; --float-offset: -4px; --brow-left-y: -6px; --brow-right-y: -7px;
+  --eye-left-scale: 1.14; --eye-right-scale: 1.09;
+}
+.wind-illustration:is([data-emotion="thinking"], [data-emotion="doubtful"], [data-emotion="concerned"]) {
+  --float-roll: 2deg; --float-offset: -2px; --brow-left-y: -4px; --brow-right-y: 3px;
+  --brow-left-tilt: -8deg; --brow-right-tilt: -12deg; --eye-right-scale: .79; --pupil-x: -3px;
+}
+.wind-illustration[data-emotion="serious"] {
+  --float-offset: -3px; --brow-left-y: 6px; --brow-right-y: -5px;
+  --brow-left-tilt: 14deg; --eye-left-y: 2px; --eye-left-scale: .75; --eye-right-scale: .92;
+}
+.wind-illustration[data-emotion="angry"] {
+  --float-roll: 2deg; --float-offset: -3px; --brow-left-y: 8px; --brow-right-y: 6px;
+  --brow-left-tilt: 27deg; --brow-right-tilt: -29deg; --eye-left-y: 4px; --eye-right-y: 1px;
+  --eye-left-scale: .62; --eye-right-scale: .67; --eye-left-tilt: 13deg; --eye-right-tilt: -11deg; --pupil-x: -3px;
+}
+.wind-illustration:is([data-emotion="happy"], [data-emotion="celebrate"]) {
+  --brow-left-y: -3px; --brow-right-y: -5px; --eye-left-scale: .82; --eye-right-scale: .84; --arm-wave: -15deg;
+}
+.wind-illustration[data-emotion="celebrate"] .wind-body { animation: wind-cheer 850ms var(--ease-out) both; }
+.wind-illustration[data-emotion="happy"] .wind-body { animation: wind-cheer 640ms var(--ease-out) both; }
+.wind-illustration[data-emotion="angry"] .wind-arm { opacity: 0; }
+.wind-illustration[data-emotion="angry"] .wind-crossed-arms { opacity: 1; }
+.wind-illustration:is([data-emotion="thinking"], [data-emotion="curious"]) .wind-pupil { animation: wind-look 3.4s ease-in-out infinite; }
+
+[data-emotion="curious"] .wind-mouth--gentle,
+:is([data-emotion="calm"], [data-emotion="happy"], [data-emotion="celebrate"]) .wind-mouth--smile,
+[data-emotion="serious"] .wind-mouth--flat,
+:is([data-emotion="angry"], [data-emotion="concerned"]) .wind-mouth--frown,
+:is([data-emotion="thinking"], [data-emotion="doubtful"]) .wind-mouth--doubt,
+[data-emotion="surprised"] .wind-mouth--surprised { opacity: 1; transform: none; }
+
+.wind-effect { transform-box: fill-box; transform-origin: center; }
+.wind-effect--sun { animation: wind-sun 3.4s var(--ease-out) both; }
+.wind-effect--sign { animation: wind-sign 360ms var(--ease-out) both; }
+.wind-illustration[data-static] * { animation: none; transition: none; }
+
+.wind-lines { inline-size: 1.875rem; block-size: 1.25rem; fill: none; color: #638038; opacity: 0; }
+.wind-lines path { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.wordmark .wind-lines { animation: wind-lines 7.5s ease-in-out infinite; }
+.wind-title-lines { margin-inline-start: .35rem; color: var(--accent); animation: wind-lines 9s 1.7s ease-in-out infinite; }
+
+@keyframes wind-float {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(var(--float-offset)) rotate(var(--float-roll)); }
+}
+@keyframes wind-step {
+  50% { transform: rotate(1.5deg) translateY(1.5px); }
+}
+@keyframes wind-wave {
+  0%, 100% { transform: rotate(0); }
+  48% { transform: rotate(var(--arm-wave)); }
+}
+@keyframes wind-shadow {
+  0%, 100% { transform: scaleX(1); opacity: .45; }
+  50% { transform: scaleX(.9); opacity: .29; }
+}
+@keyframes wind-blink {
+  0%, 42%, 47%, 79%, 84%, 100% { transform: scaleY(1); }
+  44%, 81% { transform: scaleY(.13); }
+}
+@keyframes wind-look {
+  0%, 100% { transform: translateX(-3px); }
+  42%, 60% { transform: translateX(3px); }
+}
+@keyframes wind-hop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  15% { transform: translateY(4px) scale(1.05, .95); }
+  48% { transform: translateY(-18px) scale(.97, 1.04); }
+  80% { transform: translateY(2px) scale(1.025, .98); }
+}
+@keyframes wind-cheer {
+  0%, 100% { transform: translateY(0) scale(1); }
+  14% { transform: translateY(3px) scale(1.05, .96); }
+  43% { transform: translateY(-17px) scale(.98, 1.045); }
+  74% { transform: translateY(-2px) scale(1.02, .98); }
+}
+@keyframes wind-sun {
+  0% { opacity: 0; transform: translate(-7px, 34px) scale(.72); }
+  24%, 66% { opacity: 1; transform: translate(4px, -12px) scale(1); }
+  100% { opacity: 0; transform: translate(6px, -16px) scale(.92); }
+}
+@keyframes wind-sign {
+  from { opacity: 0; transform: translateY(6px) scale(.88); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes wind-lines {
+  0%, 55% { opacity: 0; transform: translateX(-4px); }
+  66% { opacity: .7; }
+  82%, 100% { opacity: 0; transform: translateX(7px); }
+}
