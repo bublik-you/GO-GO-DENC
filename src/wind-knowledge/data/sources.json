@@ -1,0 +1,242 @@
+[
+  {
+    "id": "budget",
+    "author": "Финансовая культура · Банк России",
+    "title": "Как оптимизировать семейный бюджет",
+    "section": "Учет расходов, финансовые цели и план трат",
+    "url": "https://fincult.info/article/kak-optimizirovat-semeynyy-byudzhet/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "reserve",
+    "author": "Финансовая культура · Банк России",
+    "title": "Финансовая подушка безопасности",
+    "section": "Размер резерва и доступность сбережений",
+    "url": "https://fincult.info/article/finansovaya-podushka-bezopasnosti-chto-eto-takoe-i-zachem-ona-nuzhna/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "deposit",
+    "author": "Финансовая культура · Банк России",
+    "title": "Калькулятор вкладов",
+    "section": "Расчет процентов, пополнение и капитализация",
+    "url": "https://fincult.info/calc/deposit/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "price",
+    "author": "Банк России",
+    "title": "Как Банк России влияет на инфляцию",
+    "section": "Инфляция, спрос и ключевая ставка",
+    "url": "https://www.cbr.ru/dkp/w_infl/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "account",
+    "author": "Финансовая культура · Банк России",
+    "title": "Банковский счет",
+    "section": "Счет, карта, режимы хранения средств и условия обслуживания",
+    "url": "https://fincult.info/article/bankovskiy-schet-kak-otkryt-chto-takoe-bankovskaya-tayna-i-zachem-khranit-dengi-v-zolote/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "credit",
+    "author": "Финансовая культура · Банк России",
+    "title": "Полная стоимость кредита",
+    "section": "Проценты, обязательные платежи и сравнение условий",
+    "url": "https://fincult.info/article/polnaya-stoimost-kredita-psk-chto-eto-takoe-i-kak-ee-rasschityvayut/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "debt",
+    "author": "Финансовая культура · Банк России",
+    "title": "Что делать, если нечем платить кредит",
+    "section": "Связь с кредитором и изменение графика",
+    "url": "https://fincult.info/article/kredit-est-a-deneg-net/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "stocks",
+    "author": "Финансовая культура · Банк России",
+    "title": "Что такое акции и как на них заработать",
+    "section": "Доля компании, дивиденды и риски",
+    "url": "https://fincult.info/article/chto-takoe-aktsii-i-kak-na-nikh-zarabotat/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "bonds",
+    "author": "Финансовая культура · Банк России",
+    "title": "Облигации",
+    "section": "Купоны, номинал, риски и диверсификация",
+    "url": "https://fincult.info/article/obligatsii-chto-eto-takoe-i-kak-na-nikh-zarabotat/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "market",
+    "author": "OpenStax · Rice University",
+    "title": "Principles of Economics 3e",
+    "section": "§ 3.2 · Shifts in Demand and Supply for Goods and Services",
+    "url": "https://openstax.org/books/principles-economics-3e/pages/3-2-shifts-in-demand-and-supply-for-goods-and-services",
+    "kind": "textbook",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "cost",
+    "author": "OpenStax · Rice University",
+    "title": "Principles of Economics 3e",
+    "section": "Глава 7 · Production, Costs, and Industry Structure",
+    "url": "https://openstax.org/books/principles-economics-3e/pages/7-key-concepts-and-summary",
+    "kind": "textbook",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "behavior",
+    "author": "OpenStax · Rice University",
+    "title": "Principles of Microeconomics 3e",
+    "section": "§ 6.3 · Behavioral Economics: An Alternative Framework for Consumer Choice",
+    "url": "https://openstax.org/books/principles-microeconomics-3e/pages/6-3-behavioral-economics-an-alternative-framework-for-consumer-choice",
+    "kind": "textbook",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "tax",
+    "author": "ФНС России",
+    "title": "Налог на доходы физических лиц",
+    "section": "Налогоплательщики, доходы, налоговая база и налоговые агенты",
+    "url": "https://www.nalog.gov.ru/rn20/taxation/taxes/ndfl/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "deduction",
+    "author": "ФНС России",
+    "title": "Я хочу получить налоговый вычет",
+    "section": "Виды вычетов и оформление",
+    "url": "https://www.nalog.gov.ru/rn77/fl/pay_taxes/income/tax_deduction/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "npd",
+    "author": "ФНС России",
+    "title": "Налог на профессиональный доход",
+    "section": "Условия применения и чеки",
+    "url": "https://npd.nalog.ru/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "fraud",
+    "author": "Финансовая культура · Банк России",
+    "title": "Финансовое мошенничество: как защитить себя и близких",
+    "section": "Проверка обращений, конфиденциальные данные и приемы давления",
+    "url": "https://fincult.info/article/kak-uberech-sebya-i-blizkikh-ot-finansovogo-moshennichestva/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "lost",
+    "author": "Финансовая культура · Банк России",
+    "title": "Пропала карта",
+    "section": "Блокировка, уведомление банка и проверка операций",
+    "url": "https://fincult.info/article/propala-karta-chto-delat-v-pervuyu-ochered-kart/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "device",
+    "author": "Финансовая культура · Банк России",
+    "title": "Как защитить от мошенников телефон и другие гаджеты",
+    "section": "Фишинг, доступ к устройству и защита входа",
+    "url": "https://fincult.info/article/kak-zashchitit-svoi-gadzhety-ot-moshennikov/",
+    "kind": "official",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "heuristics",
+    "author": "Амос Тверски, Даниэль Канеман",
+    "title": "Judgment under Uncertainty: Heuristics and Biases",
+    "section": "Аннотация · доступность и привязка",
+    "url": "https://doi.org/10.1126/science.185.4157.1124",
+    "kind": "research",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "frames",
+    "author": "Амос Тверски, Даниэль Канеман",
+    "title": "The Framing of Decisions and the Psychology of Choice",
+    "section": "Связь формулировки ситуации и выбора",
+    "url": "https://www.csc2.ncsu.edu/faculty/mpsingh/local/Social/f25/wrap/readings/Tversky%2BKahneman-framing-1981.pdf",
+    "kind": "research",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "endowment",
+    "author": "Даниэль Канеман, Джек Кнетч, Ричард Талер",
+    "title": "Anomalies: The Endowment Effect, Loss Aversion, and Status Quo Bias",
+    "section": "Аннотация · эффект владения и неприятие потерь",
+    "url": "https://ftp.aeaweb.org/articles?id=10.1257/jep.5.1.193",
+    "kind": "research",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "mental",
+    "author": "Ричард Талер",
+    "title": "Mental Accounting Matters",
+    "section": "Accounts and categories · Advance purchases and sunk costs",
+    "url": "https://bear.warrington.ufl.edu/brenner/mar7588/Papers/thaler-jbdm1999.pdf",
+    "kind": "research",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "housel",
+    "author": "Морган Хаузел",
+    "title": "The Psychology of Money · эссе 2018 года",
+    "section": "Разделы 1 и 5 · роль удачи, риска и личного опыта",
+    "url": "https://collabfund.com/blog/the-psychology-of-money/",
+    "kind": "author",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  },
+  {
+    "id": "chang",
+    "author": "Ха-Джун Чанг · London School of Economics",
+    "title": "Economics, But Not as You Know It",
+    "section": "Слайды Many Different Schools of Economics и Let a hundred flowers bloom",
+    "url": "https://www.lse.ac.uk/assets/richmedia/channels/publicLecturesAndEvents/slides/20140501_1830_economicsNotAsYouKnowIt_sl.pdf",
+    "kind": "author",
+    "checkedOn": "2026-11-30",
+    "status": "verified"
+  }
+]

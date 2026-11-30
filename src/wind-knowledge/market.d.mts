@@ -1,0 +1,11 @@
+export type Portfolio = { step: number; cash: number; positions: Record<string, number>; payouts: number; fees: number };
+export type Quote = { id: string; name: string; sector: string; price: number; payout: number; quantity?: number; revenue?: number; costs?: number; profit?: number };
+export const tradeFee: number;
+export const startingPortfolio: Portfolio;
+export const rounds: { name: string; description: string; rate: number; inflation: number }[];
+export function quotesAt(step: number): Quote[];
+export function readPortfolio(value: unknown): Portfolio;
+export function trade(portfolio: Portfolio, id: string, quantity: number, direction: "buy" | "sell"): Portfolio;
+export function nextRound(portfolio: Portfolio): Portfolio;
+export function portfolioStats(portfolio: Portfolio): { invested: number; nominal: number; real: number; index: number; sectors: number; concentration: number };
+export function marketSnapshot(price: number, boost: number, inputCost: number): { demand: number; supply: number; sold: number; revenue: number; profit: number };

@@ -29,7 +29,7 @@ export function CityMap({ camera, progress, spotlight, nextTopic, guide, walk, g
   const buildings = locations.map((location) => {
     const learning = location.topic ? getTopicProgress(location.topic, progress) : undefined;
     const status: BuildingStatus = learning?.status ?? (location.id === "achievement" ? "achievement" : "bonus");
-    return { location, status, stage: learning?.stage ?? 1 };
+    return { location, status, stage: learning?.stage ?? 1, mastered: learning?.mastered ?? false };
   });
   const target = buildings.find(({ location }) => location.id === spotlight);
   const plaques = getLearningSummary(progress).achievements.length;
@@ -45,8 +45,8 @@ export function CityMap({ camera, progress, spotlight, nextTopic, guide, walk, g
         <div className="city-world" style={{ transform: camera.transform, ...citySize }}>
           <svg className="city-scenery" viewBox={`0 0 ${citySize.width} ${citySize.height}`} aria-hidden="true">
             <CityScenery />
-            {buildings.map(({ location, stage }) => (
-              <CityBuildingArt key={location.id} location={location} stage={stage}
+            {buildings.map(({ location, stage, mastered }) => (
+              <CityBuildingArt key={location.id} location={location} stage={stage} mastered={mastered}
                 highlighted={spotlight === location.id} upgraded={celebration === location.id}
                 plaques={location.id === "achievement" ? plaques : 0} />
             ))}

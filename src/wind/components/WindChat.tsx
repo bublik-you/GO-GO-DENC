@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Send, Wind } from "lucide-react";
-import { getChatReply, windMessages, type WindPreferences } from "../data/wind";
+import { getChatReply, windMessages, type ControlMode, type WindPreferences } from "../data/wind";
+import { searchConcepts } from "../../wind-knowledge/search";
+import { Sources } from "../../wind-knowledge/components/Sources";
+import type { StudyEntry } from "../../wind-knowledge/components/StudyDialog";
+import type { Concept } from "../../wind-knowledge/types";
 import { DialogSheet } from "./DialogSheet";
 
-type Message = { from: "user" | "wind"; text: string };
+type Message = { from: "user" | "wind"; text: string; concept?: Concept };
 
-export function WindChat({ preferences, onClose }: { preferences: WindPreferences; onClose: () => void }) {
+export function WindChat({ preferences, mode, onStudy, onClose }: {
+  preferences: WindPreferences; mode: ControlMode; onStudy: (entry?: StudyEntry) => void; onClose: () => void;
+}) {
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<Message[]>([{ from: "wind", text: windMessages.chatWelcome }]);
   const conversation = useRef<HTMLDivElement>(null);
@@ -18,10 +24,16 @@ export function WindChat({ preferences, onClose }: { preferences: WindPreference
   function send(text: string) {
     const trimmed = text.trim();
     if (!trimmed) return;
+    const shortcut = /^(что было сегодня|какое задание пройти)|^(сводк|отч[её]т)/i.test(trimmed);
+    const concept = shortcut ? undefined : searchConcepts(trimmed, 1)[0];
+    const explanation = concept && `${concept.summary} ${mode === "maximum" ? concept.detail + " " + concept.mistake
+      : mode === "demanding" ? concept.use : concept.example}`;
     setMessages((previous) => [
       ...previous,
       { from: "user", text: trimmed },
-      { from: "wind", text: getChatReply(trimmed, preferences, (previous.length - 1) / 2) },
+      { from: "wind", concept, text: explanation ?? (shortcut
+        ? getChatReply(trimmed, preferences, (previous.length - 1) / 2)
+        : "В учебной базе пока нет подтвержденного ответа. Можно задать вопрос о конкретном финансовом понятии.") },
     ]);
     setDraft("");
   }
@@ -33,11 +45,16 @@ export function WindChat({ preferences, onClose }: { preferences: WindPreference
 
   return (
     <DialogSheet title="Чат с WIND" label="Демонстрационный режим" onClose={onClose}>
+      <button className="knowledge-link-button" type="button" onClick={() => onStudy()}>Обучение с WIND</button>
       <div ref={conversation} className="chat-log" role="log" aria-label="Сообщения">
-        {messages.map(({ from, text }, index) => (
+        {messages.map(({ from, text, concept }, index) => (
           <div className={`chat-message chat-message--${from}`} key={index}>
             {from === "wind" && <span className="chat-avatar"><Wind size={18} aria-hidden="true" /></span>}
-            <p><span className="visually-hidden">{from === "wind" ? "WIND. " : "Ты. "}</span>{text}</p>
+            <div className="chat-message-content">
+              <p><span className="visually-hidden">{from === "wind" ? "WIND. " : "Ты. "}</span>{text}</p>
+              {concept && <><button className="knowledge-link-button" type="button" onClick={() => onStudy({ concept: concept.id })}>Разобрать тему</button>
+                <Sources ids={concept.sources} /></>}
+            </div>
           </div>
         ))}
       </div>

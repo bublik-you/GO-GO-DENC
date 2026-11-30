@@ -26,6 +26,8 @@ export function DialogSheet({ title, label, onClose, children, className = "" }:
     };
   }, []);
 
+  useEffect(() => { ref.current?.scrollTo(0, 0); }, [title]);
+
   return (
     <dialog ref={ref} className={`dialog-sheet ${className}`} aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); onClose(); }}

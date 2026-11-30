@@ -25,12 +25,12 @@ test("all ten city locations open their own cards and restore the view on close"
   const locations = [
     ["Дом бюджета", "Демо-урок отмечен пройденным"],
     ["Магазин финансовых привычек", "Начать урок"],
-    ["Дом накоплений", "В разработке"],
-    ["Банк", "В разработке"],
-    ["Кредитный центр", "В разработке"],
+    ["Дом накоплений", "Программа"],
+    ["Банк", "Программа"],
+    ["Кредитный центр", "Программа"],
     ["Биржа WIND", "Демо-график цены"],
-    ["Налоговая служба", "В разработке"],
-    ["Центр финансовой безопасности", "В разработке"],
+    ["Налоговая служба", "Программа"],
+    ["Центр финансовой безопасности", "Программа"],
     ["Бонусный киоск", "В разработке"],
     ["Аллея достижений", "Первые шаги"],
   ];
@@ -39,10 +39,12 @@ test("all ten city locations open their own cards and restore the view on close"
     const card = page.getByRole("dialog", { name, exact: true });
     await expect(card).toContainText(detail);
     await expect.poll(() => zoom(page)).toBeGreaterThan(1);
+    if (!name.startsWith("Бонусный") && !name.startsWith("Аллея")) {
+      await expect(card.getByRole("region", { name: "Программа здания" })).toBeVisible();
+    }
     if (name === "Биржа WIND") {
       await expect(card.getByRole("img", { name: /вымышленной акции/ })).toBeVisible();
-      await expect(card.getByText("В разработке")).toBeVisible();
-      await expect(card.getByRole("button", { name: /торг|купить|урок/i })).toHaveCount(0);
+      await expect(card.getByRole("button", { name: "Открыть учебную биржу" })).toBeVisible();
     }
     await page.keyboard.press("Escape");
     await expect(card).not.toBeVisible();
@@ -207,6 +209,6 @@ test("the old character and finished lesson migrate without a duplicate reward",
   await expect(page.getByText("Держу курс")).toBeVisible();
   await navigate(page, "Задания");
   await expect(building(page, "Магазин финансовых привычек")).toHaveAttribute("data-stage", "3");
-  await expect(page.getByRole("button", { name: "Найти доступное задание" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Найти доступное задание" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Пропустить анимацию" })).toHaveCount(0);
 });
