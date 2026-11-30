@@ -61,7 +61,7 @@ export const cityLocations: Record<CityLocationId, CityLocation> = {
   },
   investing: {
     id: "investing", topic: "investing", name: "Биржа WIND", sign: "Биржа WIND",
-    description: "Здесь появится учебный симулятор с вымышленными компаниями, акциями, облигациями и примерами диверсификации.",
+    description: "Сравни цены и прибыль вымышленных компаний, собери учебный портфель и проверь влияние рыночных событий.",
     position: { x: 1064, y: 293 }, width: 145, height: 160, style: "tower",
     walls: "#7d9b75", side: "#476955", roof: "#537957", icon: TrendingUp,
   },

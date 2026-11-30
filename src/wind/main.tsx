@@ -8,6 +8,7 @@ import "./styles/character.css";
 import "./styles/home.css";
 import "./styles/pages.css";
 import "./styles/city.css";
+import "../wind-knowledge/knowledge.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

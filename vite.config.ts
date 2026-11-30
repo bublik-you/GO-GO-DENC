@@ -7,6 +7,11 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: { app: "index.html", presentation: "presentation.html" },
+      output: {
+        manualChunks(id) {
+          if (id.includes("/src/wind-knowledge/data/")) return "wind-knowledge";
+        },
+      },
     },
   },
 });

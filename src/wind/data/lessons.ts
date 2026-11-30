@@ -1,4 +1,6 @@
 import { profile } from "./profile";
+import { exercises, exerciseById, exercisesByTopic } from "../../wind-knowledge/catalog";
+import { readTraining, type Training } from "../../wind-knowledge/training";
 
 export type Lesson = {
   id: string;
@@ -45,7 +47,7 @@ export const topics = {
 } satisfies Record<string, Topic>;
 
 export type TopicId = keyof typeof topics;
-export type LearningProgress = { completed: string[] };
+export type LearningProgress = { completed: string[]; training: Training };
 export type TopicStatus = "complete" | "available" | "locked";
 export const topicIds = Object.keys(topics) as TopicId[];
 export const topicCount = topicIds.length;
@@ -65,27 +67,42 @@ export function readLegacyLearningProgress(): LearningProgress {
 export function readLearningProgress(value: unknown): LearningProgress {
   const stored = value as Partial<LearningProgress> | undefined;
   if (!Array.isArray(stored?.completed)) return readLegacyLearningProgress();
-  const complete = stored.completed;
-  return { completed: allLessons.filter(({ id, initial }) => initial || complete.includes(id)).map(({ id }) => id) };
+  const complete = new Set(stored.completed);
+  const training = readTraining(stored.training);
+  const previous = allLessons.filter(({ id, initial }) => initial || complete.has(id)).map(({ id }) => id);
+  const knowledge = exercises.filter(({ id }) => complete.has(id) || (training.results[id]?.correct ?? 0) > 0).map(({ id }) => id);
+  return { completed: [...previous, ...knowledge], training };
 }
 
 export function getTopicProgress(id: TopicId, progress: LearningProgress) {
   const lessons: readonly Lesson[] = topics[id].lessons;
   const finished = lessons.filter((lesson) => progress.completed.includes(lesson.id)).length;
   const next = lessons.find((lesson) => lesson.exercise && !progress.completed.includes(lesson.id));
-  const isComplete = lessons.length > 0 && finished === lessons.length;
-  const status: TopicStatus = isComplete ? "complete" : next ? "available" : "locked";
-  const stage: 1 | 2 | 3 = isComplete ? 3 : finished > 0 ? 2 : 1;
+  const program = exercisesByTopic[id];
+  const completedIds = new Set(progress.completed);
+  const programFinished = program.filter((exercise) => completedIds.has(exercise.id)).length;
+  const nextExercise = program.find((exercise) => !completedIds.has(exercise.id));
+  const mastered = program.length > 0 && programFinished === program.length;
+  const total = lessons.length + program.length;
+  const complete = finished + programFinished;
+  const earnedBefore = lessons.length > 0 && finished === lessons.length;
+  const status: TopicStatus = earnedBefore || mastered ? "complete" : next || nextExercise ? "available" : "locked";
+  const stage: 1 | 2 | 3 = status === "complete" ? 3 : complete > 0 ? 2 : 1;
 
-  return { total: lessons.length, finished, status, stage, next };
+  return { total, finished: complete, status, stage, next, nextExercise, programFinished, programTotal: program.length, mastered };
 }
 
 export function getLearningSummary(progress: LearningProgress) {
-  const completedTopics = topicIds.filter((id) => getTopicProgress(id, progress).status === "complete").length;
-  const nextTopic = topicIds.find((id) => getTopicProgress(id, progress).next);
-  const xp = allLessons.reduce<number>((total, lesson) => (
-    progress.completed.includes(lesson.id) ? total + lesson.reward : total
-  ), profile.xp);
-  const achievements = profile.achievements.filter(({ lesson }) => progress.completed.includes(lesson));
+  const topicProgress = topicIds.map((id) => ({ id, ...getTopicProgress(id, progress) }));
+  const completedTopics = topicProgress.filter(({ status }) => status === "complete").length;
+  const nextTopic = (topicProgress.find(({ next }) => next) ?? topicProgress.find(({ nextExercise }) => nextExercise))?.id;
+  const xp = progress.completed.reduce((total, id) => total
+    + (exerciseById.get(id)?.reward ?? allLessons.find((lesson) => lesson.id === id)?.reward ?? 0), Number(profile.xp));
+  const achievements = [
+    ...profile.achievements.filter(({ lesson }) => progress.completed.includes(lesson)),
+    ...topicProgress.filter(({ mastered }) => mastered).map(({ id }) => ({
+      id: `program-${id}`, title: topics[id].name, description: "Выполнена вся программа здания",
+    })),
+  ];
   return { xp, completedTopics, nextTopic, achievements };
 }

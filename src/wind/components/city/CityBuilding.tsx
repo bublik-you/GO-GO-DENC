@@ -51,9 +51,10 @@ function Windows({ width, height, style }: Pick<CityLocation, "width" | "height"
   );
 }
 
-export const CityBuildingArt = memo(function CityBuildingArt({ location, stage, highlighted, upgraded, plaques = 0 }: {
+export const CityBuildingArt = memo(function CityBuildingArt({ location, stage, mastered, highlighted, upgraded, plaques = 0 }: {
   location: CityLocation;
   stage: number;
+  mastered: boolean;
   highlighted: boolean;
   upgraded: boolean;
   plaques?: number;
@@ -69,7 +70,8 @@ export const CityBuildingArt = memo(function CityBuildingArt({ location, stage, 
 
   return (
     <g transform={`translate(${x} ${y})`} data-stage={stage}
-      data-highlighted={highlighted || undefined} data-upgraded={upgraded || undefined} className="city-building-art">
+      data-highlighted={highlighted || undefined} data-upgraded={upgraded || undefined}
+      data-mastered={mastered || undefined} className="city-building-art">
       <ellipse className="city-building-highlight" cx="10" cy="-10" rx={right + 52} ry="55" fill="#d4ee81" />
       <path d={`M${left - 12} 9H${right + 14}l${depth + 10}-20H${left + 18}Z`} fill="#567254" opacity=".21" />
       <g stroke={outline} strokeWidth="2.4" strokeLinejoin="round">
@@ -140,6 +142,10 @@ export const CityBuildingArt = memo(function CityBuildingArt({ location, stage, 
         </g>
       )}
       <Upgrade width={width} height={height} stage={stage} roof={roof} />
+      {mastered && <g transform={`translate(${left - 14} ${top - 12})`}>
+        <circle r="14" fill="#ffe289" stroke={outline} strokeWidth="2.5" />
+        <path d="m0-8 2.5 5 5.5 1-4 4 .8 5.5L0 5l-4.8 2.5L-4 2l-4-4 5.5-1Z" fill="#946817" />
+      </g>}
     </g>
   );
 });

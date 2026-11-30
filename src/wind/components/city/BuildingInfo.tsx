@@ -1,4 +1,8 @@
 import { Check, LockKeyhole, Trophy } from "lucide-react";
+import { exercisesByTopic, levels } from "../../../wind-knowledge/catalog";
+import { ProgramList } from "../../../wind-knowledge/components/ProgramList";
+import { Sources } from "../../../wind-knowledge/components/Sources";
+import type { Difficulty, Exercise } from "../../../wind-knowledge/types";
 import type { CityLocation } from "../../data/city";
 import { getLearningSummary, getTopicProgress, topics, type LearningProgress, type Lesson } from "../../data/lessons";
 
@@ -17,16 +21,22 @@ function ExchangePreview() {
   );
 }
 
-export function BuildingInfo({ location, progress, onStart }: {
+export function BuildingInfo({ location, progress, difficulty, onStart, onPractice, onExchange, onLibrary }: {
   location: CityLocation;
   progress: LearningProgress;
+  difficulty: Difficulty;
   onStart: (lesson: Lesson) => void;
+  onPractice: (exercise: Exercise) => void;
+  onExchange: () => void;
+  onLibrary: (sources: readonly string[]) => void;
 }) {
   const topic = location.topic && topics[location.topic];
   const learning = location.topic && getTopicProgress(location.topic, progress);
   const lessons: readonly Lesson[] = topic ? topic.lessons : [];
   const review = lessons.find((lesson) => lesson.exercise && progress.completed.includes(lesson.id));
   const lesson = learning ? learning.next ?? review : undefined;
+  const program = location.topic ? exercisesByTopic[location.topic] : [];
+  const references = [...new Set(program.flatMap((item) => item.sources))];
   const reward = lessons.reduce((sum, item) => sum + item.reward, 0);
   const complete = Boolean(learning && learning.status === "complete");
   const Icon = location.icon;
@@ -48,6 +58,7 @@ export function BuildingInfo({ location, progress, onStart }: {
         </dl>
       )}
       {location.id === "investing" && <ExchangePreview />}
+      {location.id === "investing" && <button className="primary-button" type="button" onClick={onExchange}>Открыть учебную биржу</button>}
       {location.id === "achievement" && (
         <ul className="city-achievements" aria-label="Полученные достижения">
           {getLearningSummary(progress).achievements.map(({ id, title, description }) => (
@@ -57,7 +68,7 @@ export function BuildingInfo({ location, progress, onStart }: {
       )}
       {complete && (
         <p className="building-status building-status--done"><Check size={19} aria-hidden="true" />
-          {lesson ? "Тема пройдена" : "Демо-урок отмечен пройденным."}
+          {learning?.mastered ? "Программа пройдена" : location.id === "budget" ? "Демо-урок отмечен пройденным." : "Первый урок пройден"}
         </p>
       )}
       {((learning && learning.status === "locked") || location.id === "bonus") && (
@@ -67,6 +78,24 @@ export function BuildingInfo({ location, progress, onStart }: {
         <button type="button" className="primary-button" onClick={() => onStart(lesson)}>
           {progress.completed.includes(lesson.id) ? "Посмотреть решение" : "Начать урок"}
         </button>
+      )}
+      {program.length > 0 && (
+        <section className="knowledge-stack" aria-label="Программа здания">
+          <div><h3>Программа</h3><p className="knowledge-meta">{learning?.programFinished} из {program.length} · {levels[difficulty]}</p></div>
+          <ProgramList items={program} completed={progress.completed} onChoose={onPractice} />
+          <div className="knowledge-actions">
+            <button type="button" onClick={() => {
+              const next = program.find(({ id }) => progress.completed.includes(id)) ?? program[0];
+              onPractice(next);
+            }}>Повторить тему</button>
+            <button type="button" onClick={() => onLibrary(references)}>Материалы библиотеки</button>
+          </div>
+          <details className="knowledge-preview">
+            <summary>Сложные испытания</summary>
+            <ProgramList items={program.filter(({ difficulty }) => difficulty >= 4)} completed={progress.completed} onChoose={onPractice} />
+          </details>
+          <Sources ids={references} />
+        </section>
       )}
     </div>
   );

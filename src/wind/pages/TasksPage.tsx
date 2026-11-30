@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { Flag, LocateFixed, Sparkles, Wind } from "lucide-react";
+import { ExchangeLab } from "../../wind-knowledge/components/MarketLabs";
+import { PracticeExercise, type OnAttempt } from "../../wind-knowledge/components/PracticeExercise";
+import type { StudyEntry } from "../../wind-knowledge/components/StudyDialog";
+import type { Difficulty, Exercise } from "../../wind-knowledge/types";
 import { BuildingInfo } from "../components/city/BuildingInfo";
 import { CityMap, focusPoint } from "../components/city/CityMap";
 import type { CityWalk } from "../components/city/CityWind";
 import { DialogSheet } from "../components/DialogSheet";
 import { LessonExercise } from "../components/LessonExercise";
 import { cityLocations, entrance, readCityLocation, type CityLocation, type CityLocationId } from "../data/city";
-import { getLearningSummary, getTopicProgress, topicCount, topics, type LearningProgress, type Lesson } from "../data/lessons";
+import { getLearningSummary, getTopicProgress, topicCount, topics, type LearningProgress, type Lesson, type TopicId } from "../data/lessons";
 import { windMessages, type ControlMode, type WindPreferences } from "../data/wind";
 import { useCityCamera } from "../hooks/useCityCamera";
 import { useLocalStorage } from "../hooks/useLocalStorage";
@@ -14,16 +18,22 @@ import { useLocalStorage } from "../hooks/useLocalStorage";
 type CityScene =
   | { type: "map" }
   | { type: "approach"; location: CityLocation; visitable: boolean; walk?: CityWalk }
-  | { type: "building"; location: CityLocation; lesson?: Lesson; earned?: number }
-  | { type: "celebrate"; location: CityLocation; earned: number };
+  | { type: "building"; location: CityLocation; lesson?: Lesson; exercise?: Exercise; exchange?: boolean; earned?: number; improved?: boolean }
+  | { type: "celebrate"; location: CityLocation; earned: number; improved?: boolean };
 
-export function TasksPage({ progress, preferences, mode, motionReduced, panelOpen, onCompleteLesson }: {
+export type CityArrival = { topic: TopicId; earned: number };
+
+export function TasksPage({ progress, preferences, mode, motionReduced, panelOpen, onCompleteLesson, difficulty, onStudy, onAttempt, arrival }: {
   progress: LearningProgress;
   preferences: WindPreferences;
   mode: ControlMode;
   motionReduced: boolean;
   panelOpen: boolean;
   onCompleteLesson: (lesson: Lesson) => boolean;
+  difficulty: Difficulty;
+  onStudy: (entry?: StudyEntry) => void;
+  onAttempt: OnAttempt;
+  arrival?: CityArrival;
 }) {
   const [scene, setScene] = useState<CityScene>({ type: "map" });
   const [guideLocation, setGuideLocation] = useLocalStorage<CityLocationId | null>(
@@ -31,13 +41,21 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
   );
   const { xp, completedTopics, nextTopic } = getLearningSummary(progress);
   const currentTopic = nextTopic ?? "habits";
-  const nextLesson = nextTopic && getTopicProgress(nextTopic, progress).next;
+  const nextProgram = nextTopic && getTopicProgress(nextTopic, progress);
+  const nextLesson = nextProgram && (nextProgram.next ?? nextProgram.nextExercise);
   const guide = !preferences.assistantOff;
   const approach = scene.type === "approach" ? scene : undefined;
   const celebration = scene.type === "celebrate" ? scene : undefined;
   const building = scene.type === "building" ? scene : undefined;
   const spotlight = scene.type === "map" ? undefined : scene.location;
   const camera = useCityCamera(spotlight && focusPoint(spotlight));
+
+  useEffect(() => {
+    if (!arrival) return;
+    const location = cityLocations[arrival.topic];
+    setGuideLocation(location.id);
+    setScene({ type: "celebrate", location, earned: arrival.earned, improved: true });
+  }, [arrival, setGuideLocation]);
 
   useEffect(() => {
     if (!approach) return;
@@ -77,7 +95,7 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
 
   function closeBuilding() {
     if (building && building.earned !== undefined) {
-      setScene({ type: "celebrate", location: building.location, earned: building.earned });
+      setScene({ type: "celebrate", location: building.location, earned: building.earned, improved: building.improved });
     } else {
       setScene({ type: "map" });
     }
@@ -114,7 +132,7 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
         {celebration && (
           <div className="city-celebration">
             <span className="city-celebration-icon"><Flag size={22} aria-hidden="true" /></span>
-            <div role="status"><strong>+{celebration.earned} XP</strong><span>Здание улучшено</span></div>
+            <div role="status"><strong>+{celebration.earned} XP</strong><span>{celebration.improved ? "Здание улучшено" : "Навык закреплён"}</span></div>
             <button type="button" onClick={() => setScene({ type: "map" })}>Пропустить анимацию</button>
           </div>
         )}
@@ -125,19 +143,36 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
           <p className="city-lesson-hint" aria-label="Подсказка WIND"><Wind size={18} aria-hidden="true" />{windMessages.learningFirst}</p>
         )}
       </div>
+      <div className="knowledge-actions city-study-actions">
+        <button type="button" className="primary-button" onClick={() => onStudy()}>Обучение с WIND</button>
+        <button type="button" onClick={() => onStudy({ section: "library" })}>Библиотека WIND</button>
+        <button type="button" onClick={() => onStudy({ section: "catalog" })}>Все задания</button>
+      </div>
       {building && (
-        <DialogSheet title={building.lesson?.name ?? building.location.name}
-          label={building.lesson ? "Демо-задание" : undefined} className="dialog-sheet--city" onClose={closeBuilding}>
-          {building.lesson ? (
+        <DialogSheet title={building.lesson?.name ?? building.exercise?.title ?? building.location.name}
+          label={building.lesson ? "Демо-задание" : building.exercise ? "Учебное задание" : undefined}
+          className={`dialog-sheet--city ${building.exercise || building.exchange ? "dialog-sheet--knowledge" : ""}`} onClose={closeBuilding}>
+          {building.exchange ? <ExchangeLab /> : building.exercise ? (
+            <PracticeExercise key={building.exercise.id} exercise={building.exercise} showWind={guide} showTitle={false}
+              onAttempt={(exercise, correct) => {
+                const outcome = onAttempt(exercise, correct);
+                const { earned, improved } = outcome;
+                if (earned) setScene({ ...building, earned, improved });
+                return outcome;
+              }} onNext={closeBuilding} nextLabel="Вернуться в город" />
+          ) : building.lesson ? (
             <LessonExercise key={building.lesson.id} lesson={building.lesson}
               complete={progress.completed.includes(building.lesson.id)} earned={building.earned !== undefined}
               onComplete={() => {
                 if (building.lesson && onCompleteLesson(building.lesson)) {
-                  setScene({ ...building, earned: building.lesson.reward });
+                  setScene({ ...building, earned: building.lesson.reward, improved: true });
                 }
               }} onReturn={closeBuilding} />
-          ) : <BuildingInfo location={building.location} progress={progress}
-            onStart={(lesson) => setScene({ ...building, lesson })} />}
+          ) : <BuildingInfo location={building.location} progress={progress} difficulty={difficulty}
+            onStart={(lesson) => setScene({ ...building, lesson })}
+            onPractice={(exercise) => setScene({ ...building, exercise })}
+            onExchange={() => setScene({ ...building, exchange: true })}
+            onLibrary={(sources) => { setScene({ type: "map" }); onStudy({ section: "library", sources }); }} />}
         </DialogSheet>
       )}
     </div>
