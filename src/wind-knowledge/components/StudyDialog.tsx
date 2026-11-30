@@ -147,6 +147,7 @@ export function StudyDialog({ entry, difficulty, onDifficulty, training, complet
   const content = useRef<HTMLDivElement>(null);
   const item = queue[index];
   const concept = found[0];
+  const additional = found.slice(1).filter(({ id }) => !concept?.related.includes(id));
   const showSession = section === "learn" || section === "quiz" || section === "review";
   const sessionMode = section === "quiz" ? "quiz" : section === "review" ? "review" : "learn";
   const suggestions = showSession && !item ? recommendExercises(training, difficulty, sessionMode, Date.now(), topic || undefined) : [];
@@ -216,7 +217,7 @@ export function StudyDialog({ entry, difficulty, onDifficulty, training, complet
             </form>
             {concept && conceptPractice && <ConceptReading concept={concept} onConcept={openConcept}
               onPractice={() => openExercise(conceptPractice)} showWind={showWind} />}
-            {found.length > 1 && <div className="knowledge-actions">{found.slice(1).map(({ id, title }) => (
+            {additional.length > 0 && <div className="knowledge-actions">{additional.map(({ id, title }) => (
               <button type="button" key={id} onClick={() => openConcept(id)}>{title}</button>
             ))}</div>}
             {!concept && searched && <p role="status" className="knowledge-note">В базе нет подтвержденного ответа. Попробуй назвать понятие или выбрать раздел.</p>}

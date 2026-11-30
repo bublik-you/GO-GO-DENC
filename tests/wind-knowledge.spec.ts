@@ -37,7 +37,8 @@ test("WIND explains from local references, handles unknown questions and keeps d
   await expect(dialog.getByRole("heading", { name: "Инфляция", exact: true })).toBeVisible();
   await expect(dialog).toContainText("1 080 ₽");
   await dialog.getByText("Откуда эта информация?", { exact: true }).click();
-  await expect(dialog.getByRole("link", { name: /инфляция/i })).toHaveAttribute("href", "https://www.cbr.ru/dkp/w_infl/");
+  await expect(dialog.getByRole("link", { name: "Как Банк России влияет на инфляцию" }))
+    .toHaveAttribute("href", "https://www.cbr.ru/dkp/w_infl/");
   await dialog.getByRole("button", { name: "Покупательная способность", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "Покупательная способность", exact: true })).toBeVisible();
   await expect(dialog).toContainText("2,8%");

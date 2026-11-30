@@ -1,5 +1,12 @@
-.dialog-sheet--knowledge { inline-size: min(100%, 45rem); max-block-size: min(92dvh, 53rem); }
-.dialog-sheet--knowledge .sheet-heading { margin-block-end: 1.125rem; }
+.dialog-sheet--knowledge { inline-size: min(100%, 45rem); max-block-size: min(92dvh, 53rem); scroll-padding-block-start: 5rem; }
+.dialog-sheet--knowledge .sheet-heading {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  margin-block-end: .85rem;
+  padding-block: .3rem .45rem;
+  background: var(--white);
+}
 
 .knowledge-stack, .knowledge-concept, .knowledge-practice, .knowledge-practice form,
 .knowledge-lab, .knowledge-program, .knowledge-answer, .knowledge-dialogue, .knowledge-reply {
