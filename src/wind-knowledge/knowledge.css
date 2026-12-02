@@ -88,12 +88,6 @@
 .knowledge-note:has(> svg + div) p + p { margin-block-start: .4rem; }
 .knowledge-recommendation { display: grid; gap: .5rem; border: 1px solid var(--line); }
 .knowledge-recommendation .primary-button { margin-block-start: .25rem; }
-.knowledge-program .knowledge-exercise-list { display: grid; gap: .35rem; }
-.knowledge-exercise-list button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; min-block-size: 3.75rem; gap: .6rem; }
-.knowledge-exercise-list button > :first-child { color: var(--positive); }
-.knowledge-exercise-list button strong, .knowledge-exercise-list button small { display: block; }
-.knowledge-exercise-list button small { margin-block-start: .15rem; color: var(--muted); font-size: .75rem; }
-.knowledge-exercise-list button > .knowledge-meta { text-align: end; white-space: nowrap; }
 .knowledge-pagination { justify-content: space-between; }
 .knowledge-pagination span { font-size: .8125rem; font-weight: var(--weight-label); }
 

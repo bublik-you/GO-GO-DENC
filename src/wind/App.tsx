@@ -11,7 +11,7 @@ import { SettingsPanel, type SettingsProps } from "./components/SettingsPanel";
 import { TransactionSheet } from "./components/TransactionSheet";
 import { WindChat } from "./components/WindChat";
 import { overBudgetCategories } from "./data/budget";
-import { getTopicProgress, readLearningProgress, readLegacyLearningProgress, type LearningProgress, type Lesson } from "./data/lessons";
+import { getTopicProgress, normalizeDraft, readLearningProgress, readLegacyLearningProgress, type LearningProgress, type Lesson } from "./data/lessons";
 import { readTransactionAnswers, type ExpenseCategory, type Transaction, type TransactionAnswer } from "./data/transactions";
 import { defaultControlMode, defaultPreferences, readControlMode, readWindPreferences } from "./data/wind";
 import { useLocalStorage } from "./hooks/useLocalStorage";
@@ -39,6 +39,7 @@ export default function App() {
   const [progress, setProgress] = useLocalStorage<LearningProgress>(
     "denc.learning.progress", readLegacyLearningProgress, readLearningProgress,
   );
+  const currentProgress = useRef(progress);
   const [difficulty, setDifficulty] = useLocalStorage<Difficulty>("denc.learning.difficulty", 2, readDifficulty);
   const [reduceMotion, setReduceMotion] = useLocalStorage("denc.app.reduceMotion", false, readBoolean);
   const motionReduced = useReducedMotion(reduceMotion);
@@ -84,27 +85,46 @@ export default function App() {
     if (answer !== "skip") reactions.enqueue({ type: "purchase", transaction, planned: answer === "planned" });
   }
 
+  function saveProgress(next: LearningProgress) {
+    currentProgress.current = next;
+    setProgress(next);
+  }
+
+  function saveDraft(id: string, value: unknown) {
+    const previous = currentProgress.current;
+    const draft = normalizeDraft(id, value);
+    if (draft === undefined && !(id in previous.drafts)) return;
+    const drafts = { ...previous.drafts };
+    if (draft === undefined) delete drafts[id];
+    else drafts[id] = draft;
+    saveProgress({ ...previous, drafts });
+  }
+
   function completeLesson(lesson: Lesson) {
-    if (!lesson.exercise || progress.completed.includes(lesson.id)) return false;
-    setProgress((previous) => previous.completed.includes(lesson.id) ? previous : {
-      ...previous,
-      completed: [...previous.completed, lesson.id],
-    });
+    const previous = currentProgress.current;
+    if (!lesson.exercise || previous.completed.includes(lesson.id)) return false;
+    const drafts = { ...previous.drafts };
+    delete drafts[lesson.id];
+    saveProgress({ ...previous, drafts, completed: [...previous.completed, lesson.id] });
     reactions.enqueue({ type: "lesson", id: lesson.id, name: lesson.name });
     return true;
   }
 
   const submitExercise: OnAttempt = (exercise, correct) => {
-    const earned = correct && !progress.completed.includes(exercise.id) ? exercise.reward : 0;
-    const at = Date.now();
-    setProgress((previous) => ({
-      training: recordAttempt(previous.training, exercise.id, correct, at),
-      completed: correct && !previous.completed.includes(exercise.id) ? [...previous.completed, exercise.id] : previous.completed,
-    }));
-    if (!earned) return { earned, improved: false, topicComplete: false };
+    const previous = currentProgress.current;
+    const firstCompletion = correct && !previous.completed.includes(exercise.id);
+    const earned = firstCompletion ? exercise.reward : 0;
+    const drafts = { ...previous.drafts };
+    if (correct) delete drafts[exercise.id];
+    const next = {
+      drafts, training: recordAttempt(previous.training, exercise.id, correct, Date.now()),
+      completed: firstCompletion ? [...previous.completed, exercise.id] : previous.completed,
+    };
+    saveProgress(next);
+    if (!firstCompletion) return { earned, improved: false, topicComplete: false };
     reactions.enqueue({ type: "lesson", id: exercise.id, name: exercise.title });
-    const before = getTopicProgress(exercise.topic, progress);
-    const after = getTopicProgress(exercise.topic, { ...progress, completed: [...progress.completed, exercise.id] });
+    const before = getTopicProgress(exercise.topic, previous);
+    const after = getTopicProgress(exercise.topic, next);
     const topicComplete = after.mastered && !before.mastered;
     return { earned, improved: topicComplete || after.stage > before.stage, topicComplete };
   };
@@ -125,7 +145,7 @@ export default function App() {
         {page === "budget" && <BudgetPage preferences={preferences} />}
         {page === "tasks" && <TasksPage progress={progress} mode={mode} preferences={preferences}
           motionReduced={motionReduced} panelOpen={Boolean(panel)} onCompleteLesson={completeLesson}
-          difficulty={difficulty} onStudy={openStudy} onAttempt={submitExercise} arrival={cityArrival} />}
+          difficulty={difficulty} onStudy={openStudy} onAttempt={submitExercise} onDraft={saveDraft} arrival={cityArrival} />}
         {page === "profile" && <ProfilePage progress={progress} settings={settings} onStudy={openStudy} />}
       </main>
       <BottomNavigation page={page} onNavigate={navigate} />
@@ -143,7 +163,7 @@ export default function App() {
       )}
       {panel?.type === "study" && (
         <StudyDialog entry={panel.entry} difficulty={difficulty} onDifficulty={setDifficulty} onReturnToCity={returnToCity}
-          training={progress.training} completed={progress.completed} onAttempt={submitExercise}
+          progress={progress} onAttempt={submitExercise} onDraft={saveDraft} motionReduced={motionReduced}
           showWind={!preferences.assistantOff} onClose={closePanel} />
       )}
     </div>

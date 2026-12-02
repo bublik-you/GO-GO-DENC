@@ -1,11 +1,16 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
-export function DialogSheet({ title, label, onClose, children, className = "" }: {
+let openSheets = 0;
+let pageOverflow = "";
+
+export function DialogSheet({ title, label, onClose, children, headerAside, covered, className = "" }: {
   title: string;
   label?: string;
   onClose: () => void;
   children: ReactNode;
+  headerAside?: ReactNode;
+  covered?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -15,13 +20,15 @@ export function DialogSheet({ title, label, onClose, children, className = "" }:
     const dialog = ref.current;
     if (!dialog) return;
     const opener = document.activeElement;
-    const previousOverflow = document.body.style.overflow;
     dialog.showModal();
-    document.body.style.overflow = "hidden";
+    if (openSheets++ === 0) {
+      pageOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
 
     return () => {
       dialog.close();
-      document.body.style.overflow = previousOverflow;
+      if (--openSheets === 0) document.body.style.overflow = pageOverflow;
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
@@ -29,7 +36,7 @@ export function DialogSheet({ title, label, onClose, children, className = "" }:
   useEffect(() => { ref.current?.scrollTo(0, 0); }, [title]);
 
   return (
-    <dialog ref={ref} className={`dialog-sheet ${className}`} aria-labelledby={titleId}
+    <dialog ref={ref} className={`dialog-sheet ${className}`} aria-labelledby={titleId} aria-hidden={covered || undefined}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="sheet-surface">
@@ -38,9 +45,12 @@ export function DialogSheet({ title, label, onClose, children, className = "" }:
             {label && <span className="demo-label">{label}</span>}
             <h2 id={titleId}>{title}</h2>
           </div>
-          <button type="button" className="icon-button sheet-close" aria-label="Закрыть" onClick={onClose}>
-            <X size={21} />
-          </button>
+          <div className="sheet-controls">
+            {headerAside}
+            <button type="button" className="icon-button sheet-close" aria-label="Закрыть" onClick={onClose}>
+              <X size={21} />
+            </button>
+          </div>
         </div>
         {children}
       </div>

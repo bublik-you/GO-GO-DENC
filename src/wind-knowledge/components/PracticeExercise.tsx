@@ -1,11 +1,14 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { Check, CircleHelp, Flag, Lightbulb } from "lucide-react";
 import { WindCharacter } from "../../wind/components/WindCharacter";
 import { activityNames, levels, scenarioById } from "../catalog";
-import { checkActivity, parseNumber, roundMoney, scenarioTotals } from "../finance.mjs";
+import { parseNumber, roundMoney, scenarioTotals } from "../finance.mjs";
+import { gradeTask, readTaskDraft, taskStages, type StoryDraft, type TaskDraft } from "../taskState.mjs";
 import type { Activity, Exercise, Scenario } from "../types";
 import { ExchangeLab, MarketLab } from "./MarketLabs";
 import { Sources } from "./Sources";
+import { TaskProgress } from "./tasks/TaskProgress";
+import { TaskRewardFlight } from "./tasks/TaskReward";
 
 export type AttemptOutcome = { earned: number; improved: boolean; topicComplete: boolean };
 export type OnAttempt = (exercise: Exercise, correct: boolean) => AttemptOutcome;
@@ -49,9 +52,8 @@ function CalculatorWorkbench() {
   );
 }
 
-function ScenarioSteps({ scenario, onAnswer }: { scenario: Scenario; onAnswer: (value: unknown) => void }) {
-  const [chosen, setChosen] = useState<number[]>([]);
-  const [answer, setAnswer] = useState("");
+function ScenarioSteps({ scenario, draft, onChange }: { scenario: Scenario; draft?: StoryDraft; onChange: (value: StoryDraft) => void }) {
+  const chosen = draft?.choices ?? [];
   const history = chosen.map((choice, index) => scenario.steps[index].choices[choice]);
   const { cash, reserve } = scenarioTotals(scenario, chosen);
   const step = scenario.steps[chosen.length];
@@ -61,7 +63,6 @@ function ScenarioSteps({ scenario, onAnswer }: { scenario: Scenario; onAnswer: (
       <div className="lab-stats">
         <div><span>Начальный остаток</span><strong>{scenario.start}</strong></div>
         <div><span>В отдельном запасе</span><strong>{reserve}</strong></div>
-        <div><span>Решения</span><strong>{chosen.length} из {scenario.steps.length}</strong></div>
       </div>
       {last && <p className="knowledge-note" role="status">{last.effect}</p>}
       {step ? (
@@ -69,7 +70,7 @@ function ScenarioSteps({ scenario, onAnswer }: { scenario: Scenario; onAnswer: (
           <h3>{step.title}</h3><p>{step.question}</p>
           <div className="story-actions">
             {step.choices.map((option, index) => (
-              <button key={option.label} type="button" onClick={() => setChosen([...chosen, index])} className="answer-button">
+              <button key={option.label} type="button" onClick={() => onChange({ choices: [...chosen, index], balance: "" })} className="answer-button">
                 <span>{option.label}</span><strong>{option.cash > 0 && "+"}{option.cash}</strong>
               </button>
             ))}
@@ -82,26 +83,20 @@ function ScenarioSteps({ scenario, onAnswer }: { scenario: Scenario; onAnswer: (
             <li key={scenario.steps[index].title}><span>{scenario.steps[index].title}<small>{entry.effect}</small></span>
               <strong>{entry.cash > 0 && "+"}{entry.cash}</strong></li>
           ))}</ol>
-          <NumericAnswer label="Итоговый свободный остаток" value={answer} onChange={(value) => {
-            setAnswer(value);
-            const result = parseNumber(value);
-            onAnswer(result === null ? null : result === cash);
-          }} />
+          <NumericAnswer label="Итоговый свободный остаток" value={draft?.balance ?? ""}
+            onChange={(balance) => onChange({ choices: chosen, balance })} />
           {cash < 0 && <p className="knowledge-note">В этом сценарии денег не хватило. Запиши отрицательный остаток и сравни другой путь.</p>}
         </div>
       )}
       {chosen.length > 0 && (
-        <button className="knowledge-link-button" type="button" onClick={() => {
-          setChosen(chosen.slice(0, -1));
-          setAnswer("");
-          onAnswer(null);
-        }}>Вернуться на шаг</button>
+        <button className="knowledge-link-button" type="button"
+          onClick={() => onChange({ choices: chosen.slice(0, -1), balance: "" })}>Вернуться на шаг</button>
       )}
     </section>
   );
 }
 
-function ActivityInput({ activity, value, onChange }: { activity: Activity; value: unknown; onChange: (value: unknown) => void }) {
+function ActivityInput({ activity, value, onChange }: { activity: Activity; value?: TaskDraft; onChange: (value: unknown) => void }) {
   const name = useId();
   switch (activity.kind) {
     case "calculator":
@@ -114,14 +109,14 @@ function ActivityInput({ activity, value, onChange }: { activity: Activity; valu
       </>;
     case "allocation":
     case "plan": {
-      const values: string[] = Array.isArray(value) ? value : Array(activity.buckets.length).fill("");
+      const values = activity.buckets.map((_, index) => Array.isArray(value) ? String(value[index] ?? "") : "");
       const sum = values.reduce((sum, number) => sum + (parseNumber(number) ?? 0), 0);
       return (
         <div className={`knowledge-allocation knowledge-allocation--${activity.kind}`}>
           <p className="knowledge-note">Доступно {activity.budget} ₽ · К распределению {activity.budget - sum} ₽</p>
           {activity.buckets.map(({ label, min, max }, index) => (
             <label key={label}><span><strong>{label}</strong><small>{min === max ? `${min} ₽` : `${min}–${max} ₽`}</small></span>
-              <input inputMode="numeric" value={values[index]} aria-label={label} onChange={(event) => {
+              <input inputMode="numeric" maxLength={24} value={values[index]} aria-label={label} onChange={(event) => {
                 const next = [...values]; next[index] = event.target.value; onChange(next);
               }} />
             </label>
@@ -130,7 +125,7 @@ function ActivityInput({ activity, value, onChange }: { activity: Activity; valu
       );
     }
     case "cards": {
-      const values: string[] = Array.isArray(value) ? value : Array(activity.pairs.length).fill("");
+      const values = activity.pairs.map((_, index) => Array.isArray(value) ? String(value[index] ?? "") : "");
       const meanings = activity.pairs.map(({ meaning }) => meaning).sort((a, b) => a.localeCompare(b, "ru"));
       return (
         <div className="knowledge-matches">{activity.pairs.map(({ term }, index) => (
@@ -143,7 +138,8 @@ function ActivityInput({ activity, value, onChange }: { activity: Activity; valu
       );
     }
     case "story":
-      return <ScenarioSteps scenario={scenarioById.get(activity.scenario)!} onAnswer={onChange} />;
+      return <ScenarioSteps scenario={scenarioById.get(activity.scenario)!}
+        draft={value && typeof value === "object" && "choices" in value ? value : undefined} onChange={onChange} />;
     case "dialogue": {
       const [choice, reason] = Array.isArray(value) ? value : [null, null];
       return (
@@ -187,34 +183,48 @@ function ChoiceOptions({ name, kind, options, value, onChange }: {
   );
 }
 
-export function PracticeExercise({ exercise, onAttempt, onNext, nextLabel, showWind, showTitle = true }: {
+export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, onNext, nextLabel, showWind, motionReduced }: {
   exercise: Exercise; onAttempt: OnAttempt; onNext?: (outcome: AttemptOutcome) => void;
-  nextLabel?: string; showWind: boolean; showTitle?: boolean;
+  nextLabel?: string; showWind: boolean; motionReduced: boolean;
+  initialDraft?: TaskDraft; onDraft: (id: string, value: unknown) => void;
 }) {
-  const [value, setValue] = useState<unknown>();
+  const [value, setValue] = useState(initialDraft);
   const [feedback, setFeedback] = useState<AttemptOutcome & { correct: boolean }>();
-  const result = checkActivity(exercise.activity, value);
+  const submitted = useRef(false);
   const activity = exercise.activity;
-  const longScenario = activity.kind === "story" && (scenarioById.get(activity.scenario)?.steps.length ?? 0) > 5;
+  const scenario = activity.kind === "story" ? scenarioById.get(activity.scenario) : undefined;
+  const result = gradeTask(activity, value, scenario);
+  const { done, total } = taskStages(activity, value, feedback?.correct ?? false, scenario);
+  const longScenario = (scenario?.steps.length ?? 0) > 5;
   const celebration = exercise.difficulty >= 4 || longScenario;
   const missedReason = activity.kind === "dialogue" && Array.isArray(value) && value[0] === activity.correct;
 
   function check(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (feedback || result === null) return;
+    if (submitted.current || result === null) return;
+    submitted.current = true;
     setFeedback({ correct: result, ...onAttempt(exercise, result) });
   }
 
   return (
     <section className="knowledge-practice" data-format={exercise.activity.kind}>
-      <div className="knowledge-caption"><span>{activityNames[exercise.activity.kind]}</span><span>{levels[exercise.difficulty]}</span></div>
-      {showTitle && <h3>{exercise.title}</h3>}
-      <p>{exercise.situation}</p>
+      <div className="task-lesson-brief">
+        {showWind && <div className="task-lesson-guide"><WindCharacter
+          emotion={feedback ? feedback.correct ? celebration ? "celebrate" : "happy" : "thinking" : "curious"}
+          effect={feedback ? feedback.correct ? "sun" : "question" : undefined} /></div>}
+        <div className="task-lesson-copy">
+          <div className="knowledge-caption"><span>{activityNames[exercise.activity.kind]}</span><span>Уровень {exercise.difficulty} · {levels[exercise.difficulty]}</span></div>
+          <p>{exercise.situation}</p>
+          <TaskProgress value={done} total={total} label="Этапы упражнения" text={total === 1 ? done ? "Готово" : "1 этап" : `${done} из ${total} этапов`} />
+        </div>
+      </div>
       <form onSubmit={check}>
         <p className="knowledge-question">{exercise.prompt}</p>
         <fieldset className="knowledge-answer" disabled={feedback?.correct}>
           <ActivityInput activity={exercise.activity} value={value} onChange={(answer) => {
-            setValue(answer);
+            submitted.current = false;
+            setValue(readTaskDraft(activity, answer, scenario));
+            onDraft(exercise.id, answer);
             setFeedback(undefined);
           }} />
         </fieldset>
@@ -222,13 +232,11 @@ export function PracticeExercise({ exercise, onAttempt, onNext, nextLabel, showW
       </form>
       {feedback && (
         <div className="knowledge-feedback" data-correct={feedback.correct} role="status">
-          {showWind
-            ? <WindCharacter emotion={feedback.correct ? celebration ? "celebrate" : "happy" : "thinking"}
-              effect={feedback.correct ? "sun" : "question"} />
-            : feedback.correct ? <Check size={22} aria-hidden="true" /> : <CircleHelp size={22} aria-hidden="true" />}
+          {feedback.correct ? <Check size={22} aria-hidden="true" /> : <CircleHelp size={22} aria-hidden="true" />}
           <div>
             <strong>{feedback.correct ? feedback.earned ? `Верно · +${feedback.earned} XP` : "Верно. Повторение записано" : "Попробуй другой подход"}</strong>
             <p>{feedback.correct ? exercise.explanation : missedReason ? `Первый выбор верен. Проверь, что он меняет в новой ситуации. ${exercise.hint}` : exercise.mistake}</p>
+            {feedback.earned > 0 && <TaskRewardFlight amount={feedback.earned} motionReduced={motionReduced} />}
           </div>
         </div>
       )}

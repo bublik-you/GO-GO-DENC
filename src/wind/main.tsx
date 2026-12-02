@@ -9,6 +9,7 @@ import "./styles/home.css";
 import "./styles/pages.css";
 import "./styles/city.css";
 import "../wind-knowledge/knowledge.css";
+import "../wind-knowledge/tasks.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
