@@ -3,6 +3,7 @@ import { Flag, LocateFixed, Sparkles, Wind } from "lucide-react";
 import { ExchangeLab } from "../../wind-knowledge/components/MarketLabs";
 import { PracticeExercise, type OnAttempt } from "../../wind-knowledge/components/PracticeExercise";
 import type { StudyEntry } from "../../wind-knowledge/components/StudyDialog";
+import { TaskScreen } from "../../wind-knowledge/components/tasks/TaskScreen";
 import type { Difficulty, Exercise } from "../../wind-knowledge/types";
 import { BuildingInfo } from "../components/city/BuildingInfo";
 import { CityMap, focusPoint } from "../components/city/CityMap";
@@ -23,7 +24,7 @@ type CityScene =
 
 export type CityArrival = { topic: TopicId; earned: number };
 
-export function TasksPage({ progress, preferences, mode, motionReduced, panelOpen, onCompleteLesson, difficulty, onStudy, onAttempt, arrival }: {
+export function TasksPage({ progress, preferences, mode, motionReduced, panelOpen, onCompleteLesson, difficulty, onStudy, onAttempt, onDraft, arrival }: {
   progress: LearningProgress;
   preferences: WindPreferences;
   mode: ControlMode;
@@ -33,6 +34,7 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
   difficulty: Difficulty;
   onStudy: (entry?: StudyEntry) => void;
   onAttempt: OnAttempt;
+  onDraft: (id: string, value: unknown) => void;
   arrival?: CityArrival;
 }) {
   const [scene, setScene] = useState<CityScene>({ type: "map" });
@@ -47,6 +49,7 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
   const approach = scene.type === "approach" ? scene : undefined;
   const celebration = scene.type === "celebrate" ? scene : undefined;
   const building = scene.type === "building" ? scene : undefined;
+  const lessonDraft = building?.lesson && progress.drafts[building.lesson.id];
   const spotlight = scene.type === "map" ? undefined : scene.location;
   const camera = useCityCamera(spotlight && focusPoint(spotlight));
 
@@ -101,6 +104,12 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
     }
   }
 
+  function closeTask() {
+    setScene((current) => current.type === "building" ? {
+      ...current, exercise: undefined, lesson: undefined, earned: undefined, improved: undefined,
+    } : current);
+  }
+
   return (
     <div className="app-page tasks-page" onKeyDown={(event) => {
       if (event.key === "Escape" && (approach || celebration)) setScene({ type: "map" });
@@ -149,31 +158,39 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
         <button type="button" onClick={() => onStudy({ section: "catalog" })}>Все задания</button>
       </div>
       {building && (
-        <DialogSheet title={building.lesson?.name ?? building.exercise?.title ?? building.location.name}
-          label={building.lesson ? "Демо-задание" : building.exercise ? "Учебное задание" : undefined}
-          className={`dialog-sheet--city ${building.exercise || building.exchange ? "dialog-sheet--knowledge" : ""}`} onClose={closeBuilding}>
-          {building.exchange ? <ExchangeLab /> : building.exercise ? (
-            <PracticeExercise key={building.exercise.id} exercise={building.exercise} showWind={guide} showTitle={false}
+        <DialogSheet title={building.location.name} covered={Boolean(building.exercise || building.lesson)}
+          className={`dialog-sheet--city ${building.exchange ? "dialog-sheet--knowledge" : building.location.topic || building.location.id === "bonus" ? "dialog-sheet--task-module" : ""}`} onClose={closeBuilding}>
+          {building.exchange ? <ExchangeLab /> : <BuildingInfo location={building.location} progress={progress} difficulty={difficulty}
+            showWind={guide} motionReduced={motionReduced}
+            onStart={(lesson) => setScene((current) => current.type === "building" && !current.lesson && !current.exercise ? { ...current, lesson } : current)}
+            onPractice={(exercise) => setScene((current) => current.type === "building" && !current.lesson && !current.exercise ? { ...current, exercise } : current)}
+            onExchange={() => setScene({ ...building, exchange: true })}
+            onLibrary={(sources) => { setScene({ type: "map" }); onStudy({ section: "library", sources }); }} />}
+        </DialogSheet>
+      )}
+      {building?.exercise && (
+        <TaskScreen title={building.exercise.title} label="Учебное задание" xp={xp} onBack={closeTask}>
+          <PracticeExercise key={building.exercise.id} exercise={building.exercise} showWind={guide} motionReduced={motionReduced}
+              initialDraft={progress.drafts[building.exercise.id]} onDraft={onDraft}
               onAttempt={(exercise, correct) => {
                 const outcome = onAttempt(exercise, correct);
                 const { earned, improved } = outcome;
                 if (earned) setScene({ ...building, earned, improved });
                 return outcome;
               }} onNext={closeBuilding} nextLabel="Вернуться в город" />
-          ) : building.lesson ? (
-            <LessonExercise key={building.lesson.id} lesson={building.lesson}
+        </TaskScreen>
+      )}
+      {building?.lesson && (
+        <TaskScreen title={building.lesson.name} label="Демо-задание" xp={xp} onBack={closeTask}>
+          <LessonExercise key={building.lesson.id} lesson={building.lesson} showWind={guide} motionReduced={motionReduced}
+              draft={typeof lessonDraft === "number" ? lessonDraft : undefined} onDraft={onDraft}
               complete={progress.completed.includes(building.lesson.id)} earned={building.earned !== undefined}
               onComplete={() => {
                 if (building.lesson && onCompleteLesson(building.lesson)) {
                   setScene({ ...building, earned: building.lesson.reward, improved: true });
                 }
               }} onReturn={closeBuilding} />
-          ) : <BuildingInfo location={building.location} progress={progress} difficulty={difficulty}
-            onStart={(lesson) => setScene({ ...building, lesson })}
-            onPractice={(exercise) => setScene({ ...building, exercise })}
-            onExchange={() => setScene({ ...building, exchange: true })}
-            onLibrary={(sources) => { setScene({ type: "map" }); onStudy({ section: "library", sources }); }} />}
-        </DialogSheet>
+        </TaskScreen>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import { profile } from "./profile";
-import { exercises, exerciseById, exercisesByTopic } from "../../wind-knowledge/catalog";
+import { exercises, exerciseById, exercisesByTopic, scenarioById } from "../../wind-knowledge/catalog";
+import { readTaskDraft, type TaskDraft } from "../../wind-knowledge/taskState.mjs";
 import { readTraining, type Training } from "../../wind-knowledge/training";
 
 export type Lesson = {
@@ -47,12 +48,19 @@ export const topics = {
 } satisfies Record<string, Topic>;
 
 export type TopicId = keyof typeof topics;
-export type LearningProgress = { completed: string[]; training: Training };
+export type LearningProgress = { completed: string[]; training: Training; drafts: Record<string, TaskDraft | undefined> };
 export type TopicStatus = "complete" | "available" | "locked";
 export const topicIds = Object.keys(topics) as TopicId[];
 export const topicCount = topicIds.length;
 
 const allLessons: Lesson[] = Object.values(topics).flatMap(({ lessons }): readonly Lesson[] => lessons);
+
+export function normalizeDraft(id: string, value: unknown): TaskDraft | undefined {
+  const activity = exerciseById.get(id)?.activity;
+  if (activity) return readTaskDraft(activity, value, activity.kind === "story" ? scenarioById.get(activity.scenario) : undefined);
+  const lesson = allLessons.find((entry) => entry.id === id)?.exercise;
+  if (typeof value === "number" && lesson?.answers.includes(value)) return value;
+}
 
 export function readLegacyLearningProgress(): LearningProgress {
   let finishedHabits = false;
@@ -71,7 +79,14 @@ export function readLearningProgress(value: unknown): LearningProgress {
   const training = readTraining(stored.training);
   const previous = allLessons.filter(({ id, initial }) => initial || complete.has(id)).map(({ id }) => id);
   const knowledge = exercises.filter(({ id }) => complete.has(id) || (training.results[id]?.correct ?? 0) > 0).map(({ id }) => id);
-  return { completed: [...previous, ...knowledge], training };
+  const drafts: LearningProgress["drafts"] = {};
+  if (stored.drafts && typeof stored.drafts === "object") {
+    for (const [id, value] of Object.entries(stored.drafts)) {
+      const draft = normalizeDraft(id, value);
+      if (draft !== undefined) drafts[id] = draft;
+    }
+  }
+  return { completed: [...previous, ...knowledge], training, drafts };
 }
 
 export function getTopicProgress(id: TopicId, progress: LearningProgress) {

@@ -2,15 +2,17 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BookOpen, ChartNoAxesCombined, Search, Wind } from "lucide-react";
 import { DialogSheet } from "../../wind/components/DialogSheet";
 import { WindCharacter } from "../../wind/components/WindCharacter";
+import { getLearningSummary, type LearningProgress } from "../../wind/data/lessons";
 import { conceptById, exerciseById, exercises, exercisesByTopic, levels, readDifficulty, topicNames } from "../catalog";
 import { searchConcepts } from "../search";
-import { recommendExercises, topicSkills, type Training } from "../training";
+import { recommendExercises, topicSkills } from "../training";
 import type { Concept, CurriculumTopic, Difficulty, Exercise } from "../types";
 import { KnowledgeLibrary } from "./KnowledgeLibrary";
 import { ExchangeLab, MarketLab } from "./MarketLabs";
 import { PracticeExercise, type AttemptOutcome, type OnAttempt } from "./PracticeExercise";
-import { ProgramList } from "./ProgramList";
+import { PracticeRecommendation, ProgramList } from "./ProgramList";
 import { Sources } from "./Sources";
+import { TaskScreen } from "./tasks/TaskScreen";
 
 const formats = [
   ["explain", "Объяснить"], ["learn", "Научить"], ["quiz", "Проверить знания"],
@@ -130,11 +132,12 @@ function Situation({ onConcept }: { onConcept: (id: string) => void }) {
   );
 }
 
-export function StudyDialog({ entry, difficulty, onDifficulty, training, completed, onAttempt, showWind, onClose, onReturnToCity }: {
-  entry: StudyEntry; difficulty: Difficulty; onDifficulty: (difficulty: Difficulty) => void; training: Training;
-  completed: readonly string[]; onAttempt: OnAttempt; showWind: boolean; onClose: () => void;
+export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttempt, onDraft, showWind, motionReduced, onClose, onReturnToCity }: {
+  entry: StudyEntry; difficulty: Difficulty; onDifficulty: (difficulty: Difficulty) => void; progress: LearningProgress;
+  onAttempt: OnAttempt; onDraft: (id: string, value: unknown) => void; showWind: boolean; motionReduced: boolean; onClose: () => void;
   onReturnToCity: (topic: CurriculumTopic, earned: number) => void;
 }) {
+  const { training, completed } = progress;
   const initial = entry.exercise ? exerciseById.get(entry.exercise) : undefined;
   const [section, setSection] = useState<Section>(entry.section ?? "explain");
   const [query, setQuery] = useState(entry.concept ? conceptById.get(entry.concept)?.title ?? "" : "");
@@ -150,14 +153,17 @@ export function StudyDialog({ entry, difficulty, onDifficulty, training, complet
   const additional = found.slice(1).filter(({ id }) => !concept?.related.includes(id));
   const showSession = section === "learn" || section === "quiz" || section === "review";
   const sessionMode = section === "quiz" ? "quiz" : section === "review" ? "review" : "learn";
-  const suggestions = showSession && !item ? recommendExercises(training, difficulty, sessionMode, Date.now(), topic || undefined) : [];
+  const suggestions = showSession ? recommendExercises(training, difficulty, sessionMode, Date.now(), topic || undefined) : [];
+  const recommendation = section === "catalog" ? recommendExercises(training, difficulty, "learn", Date.now(), topic || undefined)
+    .find(({ id }) => !completed.includes(id) && progress.drafts[id] === undefined && !training.results[id]?.attempts)?.id : undefined;
+  const intro = item && section !== "quiz" && section !== "review" ? conceptById.get(item.concepts[0]) : undefined;
   const conceptPractice = concept && (recommendExercises(training, difficulty, "learn", Date.now(), undefined, concept.id)[0]
     ?? exercises.find(({ concepts }) => concepts.includes(concept.id)));
   const skills = topicSkills(training);
   const hardest = [...skills].filter(([, counts]) => counts.attempts >= 2 && counts.correct < counts.attempts)
     .sort(([, a], [, b]) => (b.attempts - b.correct) - (a.attempts - a.correct))[0]?.[0];
 
-  useEffect(() => { content.current?.closest("dialog")?.scrollTo(0, 0); }, [section, item?.id]);
+  useEffect(() => { content.current?.closest("dialog")?.scrollTo(0, 0); }, [section]);
 
   function openConcept(id: string) {
     const next = conceptById.get(id);
@@ -181,8 +187,9 @@ export function StudyDialog({ entry, difficulty, onDifficulty, training, complet
   }
 
   function openExercise(exercise: Exercise) {
-    setSection("learn");
-    start([exercise]);
+    setQueue((active) => active.length ? active : [exercise]);
+    setIndex(0);
+    setFinished(0);
   }
 
   function next(outcome: AttemptOutcome) {
@@ -191,9 +198,10 @@ export function StudyDialog({ entry, difficulty, onDifficulty, training, complet
     else { setFinished(queue.length); setQueue([]); setIndex(0); }
   }
 
-  return (
+  const tutor = (
     <DialogSheet title={section === "library" ? "Библиотека WIND" : "Обучение с WIND"}
-      label="Локальный учебный режим" onClose={onClose} className="dialog-sheet--knowledge">
+      label="Локальный учебный режим" onClose={onClose} covered={Boolean(item)}
+      className={`dialog-sheet--knowledge${section === "catalog" ? " dialog-sheet--task-module" : ""}`}>
       <div className="knowledge-stack" ref={content}>
         <nav className="knowledge-modes" aria-label="Форматы обучения">
           {formats.map(([id, label]) => (
@@ -235,22 +243,11 @@ export function StudyDialog({ entry, difficulty, onDifficulty, training, complet
               <option value="">Все темы</option>
               {Object.entries(topicNames).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
             </select></label>
-            <ProgramList key={topic} items={topic ? exercisesByTopic[topic] : exercises} completed={completed} onChoose={openExercise} />
+            <ProgramList key={topic} items={topic ? exercisesByTopic[topic] : exercises} progress={progress}
+              preferredLevel={difficulty} recommendedId={recommendation} showWind={showWind} motionReduced={motionReduced} onChoose={openExercise} />
           </div>
         )}
-        {showSession && item && (
-          <div className="knowledge-stack">
-            {queue.length > 1 && <p className="knowledge-meta">Задание {index + 1} из {queue.length}</p>}
-            {section === "learn" && conceptById.get(item.concepts[0]) && (
-              <div className="knowledge-note"><BookOpen size={18} aria-hidden="true" />
-                <div><p>{conceptById.get(item.concepts[0])!.summary}</p><p>{conceptById.get(item.concepts[0])!.example}</p></div>
-              </div>
-            )}
-            <PracticeExercise key={item.id} exercise={item} onAttempt={onAttempt} showWind={showWind} onNext={next}
-              nextLabel={index + 1 < queue.length ? "Следующее задание" : "Завершить тренировку"} />
-          </div>
-        )}
-        {showSession && !item && (
+        {showSession && (
           <div className="knowledge-stack">
             {finished > 0 && <p role="status" className="knowledge-note">Тренировка завершена. Пройдено заданий {finished}.</p>}
             {hardest && section === "learn" && <div className="knowledge-note"><Wind size={18} aria-hidden="true" />
@@ -261,19 +258,22 @@ export function StudyDialog({ entry, difficulty, onDifficulty, training, complet
               <button type="button" onClick={() => setTopic("")}>Все темы</button>
             </div>}
             {suggestions.length ? (
-              <div className="knowledge-recommendation">
-                <span className="knowledge-meta">{section === "review" ? "Пора повторить" : section === "quiz" ? "Короткая проверка" : "Следующий урок"}</span>
-                <h3>{section === "quiz" ? `${Math.min(3, suggestions.length)} задания` : suggestions[0].title}</h3>
-                <p>{suggestions[0].skill}</p>
-                <button className="primary-button" type="button" onClick={() => start(suggestions.slice(0, section === "learn" ? 1 : 3))}>
-                  {section === "review" ? "Начать повторение" : section === "quiz" ? "Начать проверку" : "Начать урок"}
-                </button>
-              </div>
+              section === "quiz" ? (
+                <div className="knowledge-recommendation">
+                  <h3>Короткая проверка</h3>
+                  <p>Заданий {Math.min(3, suggestions.length)}</p>
+                  <button className="primary-button" type="button" onClick={() => start(suggestions.slice(0, 3))}>Начать проверку</button>
+                </div>
+              ) : (
+                <PracticeRecommendation exercise={suggestions[0]} progress={progress} showWind={showWind} motionReduced={motionReduced}
+                  actionLabel={section === "review" ? "Начать повторение" : "Начать урок"}
+                  onChoose={() => start(suggestions.slice(0, section === "learn" ? 1 : 3))} />
+              )
             ) : <p className="knowledge-note">{section === "review" ? "Пока нет заданий, для которых наступил срок повторения."
               : "На выбранном уровне новые задания закончились. Можно изменить сложность или открыть весь каталог."}</p>}
           </div>
         )}
-        {section === "catalog" && (!topic || topic === "investing") && (
+        {section === "catalog" && !item && (!topic || topic === "investing") && (
           <>
             <details className="knowledge-preview"><summary>Виртуальный рынок</summary><MarketLab /></details>
             <details className="knowledge-preview"><summary>Учебная биржа</summary><ExchangeLab /></details>
@@ -281,5 +281,22 @@ export function StudyDialog({ entry, difficulty, onDifficulty, training, complet
         )}
       </div>
     </DialogSheet>
+  );
+
+  return (
+    <>
+      {tutor}
+      {item && (
+        <TaskScreen title={item.title} label={queue.length > 1 ? `Задание ${index + 1} из ${queue.length}` : "Учебное задание"}
+          xp={getLearningSummary(progress).xp} onBack={() => start([])}>
+          {intro && <div className="knowledge-note task-session-intro"><BookOpen size={18} aria-hidden="true" />
+            <div><p>{intro.summary}</p><p>{intro.example}</p></div>
+          </div>}
+          <PracticeExercise key={item.id} exercise={item} initialDraft={progress.drafts[item.id]} onDraft={onDraft} onAttempt={onAttempt}
+            showWind={showWind} motionReduced={motionReduced} onNext={next}
+            nextLabel={index + 1 < queue.length ? "Следующее задание" : section === "catalog" ? "К списку заданий" : "Завершить тренировку"} />
+        </TaskScreen>
+      )}
+    </>
   );
 }

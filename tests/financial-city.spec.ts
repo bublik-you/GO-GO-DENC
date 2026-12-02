@@ -24,7 +24,7 @@ test("all ten city locations open their own cards and restore the view on close"
   const original = await view(page);
   const locations = [
     ["Дом бюджета", "Демо-урок отмечен пройденным"],
-    ["Магазин финансовых привычек", "Начать урок"],
+    ["Магазин финансовых привычек", "60 XP"],
     ["Дом накоплений", "Программа"],
     ["Банк", "Программа"],
     ["Кредитный центр", "Программа"],
@@ -188,7 +188,12 @@ test("a lesson can be retried and earns one lasting upgrade before WIND processe
   await expect(habits).toHaveAttribute("data-stage", "3");
   await expect(page.getByRole("button", { name: "Пропустить анимацию" })).toHaveCount(0);
   await habits.click();
-  await page.getByRole("button", { name: "Посмотреть решение" }).click();
+  await page.getByRole("button", { name: "Пройденные", exact: true }).click();
+  await page.getByRole("button", { name: "Повторить Финансовые привычки" }).click();
+  await exercise.getByText("Посмотреть решение", { exact: true }).click();
+  await expect(exercise).toContainText("1 500 ₽ − 950 ₽ = 550 ₽");
+  await exercise.getByRole("radio", { name: /550/ }).check();
+  await exercise.getByRole("button", { name: "Проверить ответ" }).click();
   await expect(exercise.getByRole("status")).toHaveText(/Задание пройдено.*550/);
   await expect(exercise.getByText("+60 XP")).toHaveCount(0);
   await exercise.getByRole("button", { name: "Вернуться в город" }).click();

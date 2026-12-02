@@ -195,14 +195,6 @@
   display: grid; flex: 0 0 2.875rem; place-items: center; block-size: 2.875rem;
   border: 1px solid var(--line); border-radius: var(--radius-small);
 }
-.building-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .5rem;
-}
-.building-stats > div { padding: .65rem; border-radius: var(--radius-small); background: var(--canvas); }
-.building-stats dt { color: var(--muted); font-size: .75rem; }
-.building-stats dd { font-size: 1rem; font-weight: var(--weight-bold); }
 .building-status { display: flex; align-items: center; gap: .4rem; font-size: .875rem; font-weight: var(--weight-bold); color: var(--muted); }
 .building-status--done { color: var(--positive); }
 .city-achievements { display: grid; gap: .45rem; }

@@ -5,6 +5,7 @@ import type { Exercise } from "../src/wind-knowledge/types";
 const nav = (page: Page, section: string) => page.getByRole("navigation", { name: "Основная навигация" })
   .getByRole("button", { name: section, exact: true });
 const study = (page: Page) => page.getByRole("dialog", { name: "Обучение с WIND" });
+const lesson = (page: Page, title: string) => page.getByRole("dialog", { name: title, exact: true });
 const library = (page: Page) => page.getByRole("dialog", { name: "Библиотека WIND" });
 const city = (page: Page) => page.getByRole("region", { name: "Карта финансового города" });
 const exerciseData = (file: string): Exercise[] => JSON.parse(readFileSync(new URL(`../src/wind-knowledge/data/exercises/${file}.json`, import.meta.url), "utf8"));
@@ -19,7 +20,9 @@ async function chooseExercise(dialog: Locator, name: string) {
   await dialog.getByRole("button", { name: "Все задания", exact: true }).click();
   await dialog.getByRole("searchbox", { name: "Поиск заданий" }).fill(name);
   await dialog.getByRole("list", { name: "Доступные задания" }).getByRole("button").click();
-  await expect(dialog.getByRole("heading", { name, exact: true })).toBeVisible();
+  const screen = lesson(dialog.page(), name);
+  await expect(screen.getByRole("heading", { name, exact: true })).toBeVisible();
+  return screen;
 }
 
 test("WIND explains from local references, handles unknown questions and keeps difficulty separate", async ({ page }) => {
@@ -87,18 +90,20 @@ test("attempts explain mistakes, guide the next lesson and schedule review witho
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
   const dialog = await startStudy(page);
-  await chooseExercise(dialog, "Цена экземпляра");
-  const answer = dialog.getByRole("textbox", { name: "Числовой ответ" });
-  const verify = dialog.getByRole("button", { name: "Проверить ответ" });
-  const feedback = dialog.locator(".knowledge-feedback");
+  const exercise = await chooseExercise(dialog, "Цена экземпляра");
+  const answer = exercise.getByRole("textbox", { name: "Числовой ответ" });
+  const verify = exercise.getByRole("button", { name: "Проверить ответ" });
+  const feedback = exercise.locator(".knowledge-feedback");
+  const guide = exercise.locator(".task-lesson-guide .wind-illustration");
   await expect(verify).toBeDisabled();
   for (const input of ["7,7", "9"]) {
     await answer.fill(input);
     await verify.click();
     await expect(feedback).toContainText("Попробуй другой подход");
-    await expect(feedback.locator(".wind-illustration")).toHaveAttribute("data-emotion", "thinking");
-    await expect(feedback.locator("[data-effect]")).toHaveAttribute("data-effect", "question");
+    await expect(guide).toHaveAttribute("data-emotion", "thinking");
+    await expect(guide.locator("[data-effect]")).toHaveAttribute("data-effect", "question");
   }
+  await exercise.getByRole("button", { name: "Закрыть" }).click();
   await dialog.getByRole("button", { name: "Объяснить", exact: true }).click();
   await dialog.getByRole("button", { name: "Научить", exact: true }).click();
   await expect(dialog).toContainText("Можно закрепить тему «Личный бюджет»");
@@ -107,8 +112,9 @@ test("attempts explain mistakes, guide the next lesson and schedule review witho
   await answer.fill("7,80");
   await verify.click();
   await expect(feedback).toContainText("Верно · +10 XP");
-  await expect(feedback.locator("[data-effect]")).toHaveAttribute("data-effect", "sun");
+  await expect(guide.locator("[data-effect]")).toHaveAttribute("data-effect", "sun");
   await expect(answer).toBeDisabled();
+  await exercise.getByRole("button", { name: "Закрыть" }).click();
   await dialog.getByRole("button", { name: "Закрыть" }).click();
   await expect(page.locator(".profile-xp")).toHaveText("250 XP");
   await expect(page.getByRole("list", { name: "Навыки по темам" })).toContainText("Попыток 3");
@@ -124,6 +130,7 @@ test("attempts explain mistakes, guide the next lesson and schedule review witho
   await answer.fill("7.8");
   await verify.click();
   await expect(feedback).toContainText("Повторение записано");
+  await exercise.getByRole("button", { name: "Закрыть" }).click();
   await dialog.getByRole("button", { name: "Закрыть" }).click();
   await expect(page.locator(".profile-xp")).toHaveText("250 XP");
   await expect(page.getByRole("list", { name: "Навыки по темам" })).toContainText("Попыток 4");
@@ -139,7 +146,8 @@ test("the discount follow-up, sourced chat and book mentor lead into the curricu
   await details.getByRole("button", { name: "Да, повлияла" }).click();
   await expect(details.getByRole("status")).toContainText("могла повлиять");
   await details.getByRole("button", { name: "Попробовать учебный разбор" }).click();
-  await expect(study(page).getByRole("heading", { name: "Зачеркнутая цена" })).toBeVisible();
+  await expect(lesson(page, "Зачеркнутая цена")).toBeVisible();
+  await lesson(page, "Зачеркнутая цена").getByRole("button", { name: "Закрыть" }).click();
   await study(page).getByRole("button", { name: "Библиотека WIND" }).click();
   await expect(library(page)).toContainText("Мысль из книги");
   await expect(library(page).locator(".library-animated-icon")).toHaveCSS("animation-name", "none");
@@ -164,27 +172,28 @@ test("dialogue checks a reason and the eight-step scenario supports changing dec
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
   const dialog = await startStudy(page);
-  await chooseExercise(dialog, "Общий обед");
-  const verify = dialog.getByRole("button", { name: "Проверить ответ" });
-  await dialog.getByRole("radio", { name: "Записать полное списание и отдельно ожидаемые возвраты" }).check();
+  const exercise = await chooseExercise(dialog, "Общий обед");
+  const verify = exercise.getByRole("button", { name: "Проверить ответ" });
+  await exercise.getByRole("radio", { name: "Записать полное списание и отдельно ожидаемые возвраты" }).check();
   await expect(verify).toBeDisabled();
-  await dialog.getByRole("radio", { name: /Возврат всегда считается новым расходом/ }).check();
+  await exercise.getByRole("radio", { name: /Возврат всегда считается новым расходом/ }).check();
   await verify.click();
-  await expect(dialog.locator(".knowledge-feedback")).toContainText("Попробуй другой подход");
-  await dialog.getByRole("radio", { name: /До зачисления этой суммой нельзя закрыть/ }).check();
+  await expect(exercise.locator(".knowledge-feedback")).toContainText("Попробуй другой подход");
+  await exercise.getByRole("radio", { name: /До зачисления этой суммой нельзя закрыть/ }).check();
   await verify.click();
-  await expect(dialog.locator(".knowledge-feedback")).toContainText("Верно");
-  await chooseExercise(dialog, "Первый самостоятельный месяц");
-  for (let i = 0; i < 8; i++) await dialog.locator(".story-actions button").first().click();
-  const balance = dialog.getByRole("textbox", { name: "Итоговый свободный остаток" });
+  await expect(exercise.locator(".knowledge-feedback")).toContainText("Верно");
+  await exercise.getByRole("button", { name: "Закрыть" }).click();
+  const story = await chooseExercise(dialog, "Первый самостоятельный месяц");
+  for (let i = 0; i < 8; i++) await story.locator(".story-actions button").first().click();
+  const balance = story.getByRole("textbox", { name: "Итоговый свободный остаток" });
   await expect(balance).toBeVisible();
-  await dialog.getByRole("button", { name: "Вернуться на шаг" }).click();
+  await story.getByRole("button", { name: "Вернуться на шаг" }).click();
   await expect(balance).toHaveCount(0);
-  await dialog.locator(".story-actions button").first().click();
+  await story.locator(".story-actions button").first().click();
   await balance.fill("3 200");
-  await verify.click();
-  await expect(dialog.locator(".knowledge-feedback")).toContainText("Верно");
-  await expect(dialog.locator("[data-emotion='celebrate']")).toBeVisible();
+  await story.getByRole("button", { name: "Проверить ответ" }).click();
+  await expect(story.locator(".knowledge-feedback")).toContainText("Верно");
+  await expect(story.locator("[data-emotion='celebrate']")).toBeVisible();
 });
 
 test("the city exchange applies virtual trades, quarterly events and inflation and restores the portfolio", async ({ page }) => {
@@ -230,8 +239,8 @@ test("market controls update outcomes and the short quiz draws from practiced co
   await page.goto("./");
   const dialog = await startStudy(page);
   const investment = exerciseData("investing").find(({ id }) => id === "investing-demand-shift")!;
-  await chooseExercise(dialog, investment.title);
-  const market = dialog.getByRole("region", { name: "Виртуальный рынок" });
+  const exercise = await chooseExercise(dialog, investment.title);
+  const market = exercise.getByRole("region", { name: "Виртуальный рынок" });
   await expect(market).toContainText("Продано 54");
   await market.getByRole("slider", { name: /Изменение спроса/ }).press("End");
   await expect(market.getByRole("meter", { name: "Спрос", exact: true })).toHaveAttribute("value", "124");
@@ -239,15 +248,17 @@ test("market controls update outcomes and the short quiz draws from practiced co
   await market.getByRole("slider", { name: /Затраты на единицу/ }).press("End");
   await expect(market).toContainText("Продано 8");
   if (investment.activity.kind !== "market") throw new Error("Expected a market exercise");
-  await dialog.getByRole("radio", { name: investment.activity.options[investment.activity.correct], exact: true }).check();
-  await dialog.getByRole("button", { name: "Проверить ответ" }).click();
-  await expect(dialog.locator(".knowledge-feedback")).toContainText("Верно");
+  await exercise.getByRole("radio", { name: investment.activity.options[investment.activity.correct], exact: true }).check();
+  await exercise.getByRole("button", { name: "Проверить ответ" }).click();
+  await expect(exercise.locator(".knowledge-feedback")).toContainText("Верно");
+  await exercise.getByRole("button", { name: "Закрыть" }).click();
   await dialog.getByRole("button", { name: "Проверить знания", exact: true }).click();
   await dialog.getByLabel("Сложность обучения").selectOption("5");
   await dialog.getByRole("button", { name: "Начать проверку" }).click();
-  await expect(dialog).toContainText("Задание 1 из 3");
+  const quizScreen = page.locator(".dialog-sheet--task-screen");
+  await expect(quizScreen).toContainText("Задание 1 из 3");
   const items = ["budget", "habits", "banking", "savings", "credit", "investing", "taxes", "security", "interactive"].flatMap(exerciseData);
-  const title = await dialog.locator(".knowledge-practice h3").innerText();
+  const title = await quizScreen.getByRole("heading", { level: 2 }).innerText();
   const quiz = items.find((item) => item.title === title)!;
   expect(quiz.concepts.some((id) => investment.concepts.includes(id))).toBe(true);
 });
@@ -261,10 +272,10 @@ test("finishing a program returns to its city building and saves the upgrade", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
   const dialog = await startStudy(page);
-  await chooseExercise(dialog, "Чистый перевод");
-  await dialog.getByRole("textbox", { name: "Числовой ответ" }).fill("2462,5");
-  await dialog.getByRole("button", { name: "Проверить ответ" }).click();
-  await dialog.getByRole("button", { name: "Вернуться к зданию" }).click();
+  const exercise = await chooseExercise(dialog, "Чистый перевод");
+  await exercise.getByRole("textbox", { name: "Числовой ответ" }).fill("2462,5");
+  await exercise.getByRole("button", { name: "Проверить ответ" }).click();
+  await exercise.getByRole("button", { name: "Вернуться к зданию" }).click();
   await expect(city(page).getByRole("button", { name: /^Банк,/ })).toHaveAttribute("data-stage", "3");
   await expect(page.locator(".city-celebration")).toContainText("Здание улучшено");
   await expect(city(page).locator("[data-mastered]")).toHaveCount(1);
