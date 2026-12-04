@@ -82,9 +82,7 @@ test("both mode selectors share one persistent preference and chat still works",
   await expect(page.getByRole("button", { name: "Требовательный" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Максимальный контроль" }).click();
   await expect(page.locator(".wind-lift")).toHaveCSS("animation-name", "none");
-  await page.getByRole("button", { name: "Нажать на WIND" }).click();
-  await expect(page.getByText("Выбери одну покупку и сравни её с планом.")).toBeVisible();
-  const openChat = page.getByRole("button", { name: "Открыть чат" });
+  const openChat = page.getByRole("button", { name: "Нажать на WIND" });
   await openChat.click();
   const chat = page.getByRole("dialog", { name: "Чат с WIND" });
   await expect(chat.getByText("Демонстрационный режим")).toBeVisible();
@@ -115,10 +113,10 @@ test("the purchase context selects each mode's temporary emotion and respects a 
   const wind = page.locator(".wind-stage .wind-illustration");
   const market = page.getByRole("button", { name: /Маркетплейс/ });
   const details = page.getByRole("dialog", { name: "Маркетплейс" });
-  for (const [label, emotion, effect] of [
-    ["Поддерживающий", "surprised", "question"],
-    ["Требовательный", "serious", "alert"],
-    ["Максимальный контроль", "angry", "alert"],
+  for (const [label, emotion] of [
+    ["Поддерживающий", "surprised"],
+    ["Требовательный", "thinking"],
+    ["Максимальный контроль", "serious"],
   ]) {
     await page.getByRole("button", { name: label, exact: true }).click();
     await market.click();
@@ -126,8 +124,10 @@ test("the purchase context selects each mode's temporary emotion and respects a 
     await details.getByRole("button", { name: "Нет, купил спонтанно" }).click();
     await details.getByRole("button", { name: "Закрыть" }).click();
     await expect(wind).toHaveAttribute("data-emotion", emotion);
-    await expect(wind.locator("[data-effect]")).toHaveAttribute("data-effect", effect);
-    await page.clock.fastForward(4500);
+    await expect(wind.locator("[data-effect]")).toHaveCount(0);
+    await expect(page.locator(".wind-speech")).toContainText("580");
+    await page.getByRole("button", { name: "Скрыть сообщение" }).click();
+    await page.clock.fastForward(5600);
     await expect(wind).toHaveAttribute("data-emotion", "calm");
   }
   await market.click();
@@ -141,18 +141,20 @@ test("the purchase context selects each mode's temporary emotion and respects a 
   await page.getByRole("button", { name: "Закрыть" }).click();
   await expect(wind).toHaveAttribute("data-emotion", "happy");
   await expect(wind.locator("[data-effect]")).toHaveAttribute("data-effect", "sun");
-  await page.clock.fastForward(4500);
+  await page.clock.fastForward(5600);
   await page.getByRole("button", { name: /Пополнение/ }).click();
   await page.getByRole("button", { name: "Закрыть" }).click();
   await expect(wind).toHaveAttribute("data-emotion", "curious");
-  await expect(wind.locator("[data-effect]")).toHaveAttribute("data-effect", "plus");
+  await expect(wind).toHaveAttribute("data-gesture", "wave");
 });
 
 test("WIND settings persist and suppress each feature", async ({ page }) => {
   await page.clock.install();
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("denc.wind.lastVisit")) localStorage.setItem("denc.wind.lastVisit", String(Date.now() - 172_800_000));
+  });
   await page.goto("./");
-  await page.clock.fastForward(18_100);
-  await expect(page.getByText("Я рядом, если захочешь сверить покупку с планом.")).toBeVisible();
+  await expect(page.getByText("Привет! Можно продолжить с привычной темы или просто поговорить.")).toBeVisible();
 
   const settingsButton = page.getByRole("button", { name: "Настройки", exact: true });
   await settingsButton.click();
@@ -165,6 +167,7 @@ test("WIND settings persist and suppress each feature", async ({ page }) => {
     "Напоминать об обучении",
     "Показывать ежедневные отчёты",
     "Отправлять инициативные сообщения",
+    "Разрешить голосовой режим",
   ];
   for (const name of switches) await dialog.getByRole("switch", { name }).press("Space");
   await dialog.getByRole("switch", { name: "Уменьшить анимацию" }).press("Space");
@@ -188,8 +191,8 @@ test("WIND settings persist and suppress each feature", async ({ page }) => {
   await expect(page.locator(".wind-stage .wind-illustration")).toHaveAttribute("data-emotion", "calm");
 
   await page.getByRole("button", { name: "Нажать на WIND" }).click();
-  await page.getByRole("button", { name: "Открыть чат" }).click();
   const chat = page.getByRole("dialog", { name: "Чат с WIND" });
+  await expect(chat.getByRole("button", { name: "Голос", exact: true })).toHaveCount(0);
   await expect(chat.getByRole("button", { name: "Что было сегодня?" })).toHaveCount(0);
   await expect(chat.getByRole("button", { name: "Какое задание пройти?" })).toHaveCount(0);
   await chat.getByRole("textbox", { name: "Сообщение WIND" }).fill("Что было сегодня?");

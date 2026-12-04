@@ -101,7 +101,7 @@ test("attempts explain mistakes, guide the next lesson and schedule review witho
     await verify.click();
     await expect(feedback).toContainText("Попробуй другой подход");
     await expect(guide).toHaveAttribute("data-emotion", "thinking");
-    await expect(guide.locator("[data-effect]")).toHaveAttribute("data-effect", "question");
+    await expect(guide.locator("[data-effect]")).toHaveCount(0);
   }
   await exercise.getByRole("button", { name: "Закрыть" }).click();
   await dialog.getByRole("button", { name: "Объяснить", exact: true }).click();
@@ -159,7 +159,6 @@ test("the discount follow-up, sourced chat and book mentor lead into the curricu
   await expect(study(page).getByRole("heading", { name: "Спрос", exact: false })).toBeVisible();
   await study(page).getByRole("button", { name: "Закрыть" }).click();
   await page.getByRole("button", { name: "Нажать на WIND" }).click();
-  await page.getByRole("button", { name: "Открыть чат" }).click();
   const chat = page.getByRole("dialog", { name: "Чат с WIND" });
   await chat.getByRole("textbox", { name: "Сообщение WIND" }).fill("Почему деньги со временем могут терять покупательную способность?");
   await chat.getByRole("button", { name: "Отправить сообщение" }).click();

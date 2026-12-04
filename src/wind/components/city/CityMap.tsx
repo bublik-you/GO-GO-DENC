@@ -2,6 +2,7 @@ import { Focus, LocateFixed, Minus, Plus } from "lucide-react";
 import { cityLocations, citySize, entrance, locations, type CityLocation, type CityLocationId } from "../../data/city";
 import { getLearningSummary, getTopicProgress, type LearningProgress, type TopicId } from "../../data/lessons";
 import type { ControlMode } from "../../data/wind";
+import type { WindReaction } from "../../data/windReactions";
 import type { useCityCamera } from "../../hooks/useCityCamera";
 import { CityBuildingArt, CityBuildingButton, type BuildingStatus } from "./CityBuilding";
 import { CityScenery } from "./CityScenery";
@@ -12,7 +13,7 @@ export function focusPoint(location: CityLocation) {
 }
 
 export function CityMap({ camera, progress, spotlight, nextTopic, guide, walk, guideLocation, guideCaption,
-  motionReduced, celebration, mode, onChoose }: {
+  motionReduced, celebration, mode, topicReaction, onChoose }: {
   camera: ReturnType<typeof useCityCamera>;
   progress: LearningProgress;
   spotlight?: CityLocationId;
@@ -24,6 +25,7 @@ export function CityMap({ camera, progress, spotlight, nextTopic, guide, walk, g
   motionReduced: boolean;
   celebration?: CityLocationId;
   mode: ControlMode;
+  topicReaction?: WindReaction;
   onChoose: (location: CityLocation) => void;
 }) {
   const buildings = locations.map((location) => {
@@ -56,8 +58,9 @@ export function CityMap({ camera, progress, spotlight, nextTopic, guide, walk, g
               onChoose={() => onChoose(location)} onFocus={() => camera.makeVisible(focusPoint(location))} />
           ))}
           {guide && <CityWind position={entrance(guideLocation)} walk={walk} caption={guideCaption}
-            emotion={celebration ? "celebrate" : inspectingLocked ? curious : "calm"}
-            effect={celebration ? "sun" : inspectingLocked ? "question" : undefined}
+            emotion={celebration ? "celebrate" : inspectingLocked ? curious : topicReaction?.emotion ?? "calm"}
+            effect={celebration ? "sun" : undefined}
+            gesture={celebration ? undefined : topicReaction?.gesture}
             motionReduced={motionReduced} />}
         </div>
       </div>

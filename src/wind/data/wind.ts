@@ -45,6 +45,7 @@ export const defaultPreferences = {
   learningReminders: true,
   dailyReports: true,
   initiativeMessages: true,
+  voiceEnabled: true,
   assistantOff: false,
 };
 
@@ -63,6 +64,7 @@ export const windSettings: {
   { id: "learningReminders", label: "Напоминать об обучении", description: "Показывать подсказки в финансовом городе." },
   { id: "dailyReports", label: "Показывать ежедневные отчёты", description: "Давать сводку за сегодня в чате." },
   { id: "initiativeMessages", label: "Отправлять инициативные сообщения", description: "Иногда начинать разговор на главном экране." },
+  { id: "voiceEnabled", label: "Разрешить голосовой режим", description: "Микрофон включается только после начала разговора." },
 ];
 
 export function readWindPreferences(value: unknown): WindPreferences {
@@ -79,6 +81,7 @@ export function readWindPreferences(value: unknown): WindPreferences {
 
 const today = transactions.filter(({ date, type }) => date === "Сегодня" && type === "expense");
 const spentToday = today.reduce((sum, { amount }) => sum + amount, 0);
+const largest = today.reduce<(typeof today)[number] | undefined>((top, row) => !top || row.amount > top.amount ? row : top, undefined);
 
 export const windMessages = {
   initiative: "Я рядом, если захочешь сверить покупку с планом.",
@@ -86,22 +89,7 @@ export const windMessages = {
   learningFirst: "В магазине привычек есть короткая задача на остаток бюджета.",
   chatWelcome: "Привет! Что разберём?",
   dailyPrompt: "Что было сегодня?",
-  dailyReport: `Сегодня в истории три покупки на ${formatRubles(spentToday)}. Самая крупная — маркетплейс.`,
+  dailyReport: `В демо-истории за сегодня ${today.length === 3 ? "три покупки" : `покупок ${today.length}`} на ${formatRubles(spentToday)}.${largest ? ` Самая крупная — ${largest.name.toLocaleLowerCase("ru")}.` : ""}`,
   taskPrompt: "Какое задание пройти?",
   taskReply: "Открой «Задания» и попробуй «Финансовые привычки». Там короткая задача на остаток бюджета.",
-  chatFallback: [
-    "Можно начать с расходов за день. В истории нажми на интересующую операцию.",
-    "В «Бюджете» видны расходы по категориям и сумма, которую ещё можно распределить.",
-    "Если запланировал накопления, загляни в финансовые цели в разделе «Бюджет».",
-  ],
 };
-
-export function getChatReply(message: string, preferences: WindPreferences, messageIndex: number) {
-  if (preferences.dailyReports && /сегодня|отч[её]т|сводк/i.test(message)) {
-    return windMessages.dailyReport;
-  }
-  if (preferences.offerTasks && /задан|урок|уч[её]б/i.test(message)) {
-    return windMessages.taskReply;
-  }
-  return windMessages.chatFallback[messageIndex % windMessages.chatFallback.length];
-}

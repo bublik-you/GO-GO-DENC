@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Trophy } from "lucide-react";
+import { Check, Trophy, Wind } from "lucide-react";
 import { exercisesByTopic, levels } from "../../../wind-knowledge/catalog";
 import { ProgramList } from "../../../wind-knowledge/components/ProgramList";
 import { Sources } from "../../../wind-knowledge/components/Sources";
@@ -25,12 +25,13 @@ function ExchangePreview() {
   );
 }
 
-export function BuildingInfo({ location, progress, difficulty, showWind, motionReduced, onStart, onPractice, onExchange, onLibrary }: {
+export function BuildingInfo({ location, progress, difficulty, showWind, motionReduced, guideMessage, onStart, onPractice, onExchange, onLibrary }: {
   location: CityLocation;
   progress: LearningProgress;
   difficulty: Difficulty;
   showWind: boolean;
   motionReduced: boolean;
+  guideMessage?: string;
   onStart: (lesson: Lesson) => void;
   onPractice: (exercise: Exercise) => void;
   onExchange: () => void;
@@ -66,6 +67,7 @@ export function BuildingInfo({ location, progress, difficulty, showWind, motionR
           </div>}
         </div>
       </div>
+      {guideMessage && <p className="wind-context-note"><Wind size={17} aria-hidden="true" />{guideMessage}</p>}
       {location.id === "investing" && <ExchangePreview />}
       {location.id === "investing" && <button className="primary-button" type="button" onClick={onExchange}>Открыть учебную биржу</button>}
       {location.id === "achievement" && (

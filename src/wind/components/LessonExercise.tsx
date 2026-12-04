@@ -4,9 +4,10 @@ import { TaskProgress } from "../../wind-knowledge/components/tasks/TaskProgress
 import { TaskRewardFlight } from "../../wind-knowledge/components/tasks/TaskReward";
 import type { Lesson } from "../data/lessons";
 import { formatRubles } from "../data/transactions";
+import { lessonPose } from "../data/windReactions";
 import { WindCharacter } from "./WindCharacter";
 
-export function LessonExercise({ lesson, complete, earned, draft, onDraft, showWind, motionReduced, onComplete, onReturn }: {
+export function LessonExercise({ lesson, complete, earned, draft, onDraft, showWind, motionReduced, onComplete, onReturn, onChat }: {
   lesson: Lesson;
   complete: boolean;
   earned: boolean;
@@ -16,6 +17,7 @@ export function LessonExercise({ lesson, complete, earned, draft, onDraft, showW
   motionReduced: boolean;
   onComplete: () => void;
   onReturn: () => void;
+  onChat?: () => void;
 }) {
   const [wrong, setWrong] = useState(false);
   const [repeated, setRepeated] = useState(false);
@@ -41,8 +43,7 @@ export function LessonExercise({ lesson, complete, earned, draft, onDraft, showW
   return (
     <section className="knowledge-practice">
       <div className="task-lesson-brief">
-        {showWind && <div className="task-lesson-guide"><WindCharacter emotion={finished ? "happy" : wrong ? "thinking" : "curious"}
-          effect={finished ? "sun" : wrong ? "question" : undefined} /></div>}
+        {showWind && <div className="task-lesson-guide"><WindCharacter {...lessonPose(finished ? true : wrong ? false : undefined)} /></div>}
         <div className="task-lesson-copy">
           <p>{exercise.question}</p>
           <TaskProgress label="Этапы упражнения" value={Number(finished)} total={1} text={finished ? "Готово" : "1 этап"} />
@@ -56,6 +57,7 @@ export function LessonExercise({ lesson, complete, earned, draft, onDraft, showW
           {earned && <TaskRewardFlight amount={lesson.reward} motionReduced={motionReduced} />}
         </div>
         <button type="button" className="primary-button" onClick={onReturn}>Вернуться в город</button>
+        {showWind && onChat && <button type="button" className="knowledge-link-button" onClick={onChat}>Обсудить решение с WIND</button>}
       </div> : <form className="exercise" onSubmit={submit}>
         <fieldset>
           <legend className="visually-hidden">Варианты ответа</legend>

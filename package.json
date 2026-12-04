@@ -9,6 +9,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test tests/*.test.mjs",
     "test:e2e": "playwright test",
+    "wind:api": "node server/wind-service.mjs",
+    "wind:standalone": "node scripts/build-wind-standalone.mjs",
     "predev": "node scripts/copy-docs.mjs",
     "prebuild": "node scripts/copy-docs.mjs"
   },

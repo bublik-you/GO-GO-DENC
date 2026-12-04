@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { readDifficulty } from "../wind-knowledge/catalog";
 import type { OnAttempt } from "../wind-knowledge/components/PracticeExercise";
 import { StudyDialog, type StudyEntry } from "../wind-knowledge/components/StudyDialog";
 import { recordAttempt } from "../wind-knowledge/training";
 import type { Difficulty } from "../wind-knowledge/types";
+import type { WindChatContext } from "./behavior/localWind";
 import { AppHeader } from "./components/AppHeader";
 import { BottomNavigation, type AppPage } from "./components/BottomNavigation";
 import { DialogSheet } from "./components/DialogSheet";
@@ -11,27 +12,30 @@ import { SettingsPanel, type SettingsProps } from "./components/SettingsPanel";
 import { TransactionSheet } from "./components/TransactionSheet";
 import { WindChat } from "./components/WindChat";
 import { overBudgetCategories } from "./data/budget";
-import { getTopicProgress, normalizeDraft, readLearningProgress, readLegacyLearningProgress, type LearningProgress, type Lesson } from "./data/lessons";
+import { getLearningSummary, getTopicProgress, normalizeDraft, readLearningProgress, readLegacyLearningProgress, type LearningProgress, type Lesson } from "./data/lessons";
 import { readTransactionAnswers, type ExpenseCategory, type Transaction, type TransactionAnswer } from "./data/transactions";
-import { defaultControlMode, defaultPreferences, readControlMode, readWindPreferences } from "./data/wind";
+import { defaultControlMode, defaultPreferences, readControlMode, readWindPreferences, type ControlMode } from "./data/wind";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { useReducedMotion } from "./hooks/useReducedMotion";
 import { useWindReactions } from "./hooks/useWindReactions";
+import { usePageVisibility } from "./hooks/useWindPerformance";
 import { BudgetPage } from "./pages/BudgetPage";
 import { HomePage } from "./pages/HomePage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { TasksPage, type CityArrival } from "./pages/TasksPage";
 
 type Panel =
-  | { type: "chat" | "settings" }
+  | { type: "settings" }
   | { type: "transaction"; transaction: Transaction }
-  | { type: "study"; entry: StudyEntry };
+  | { type: "study"; entry: StudyEntry; revision: number };
 
 const readBoolean = (value: unknown) => value === true;
 
 export default function App() {
   const [page, setPage] = useState<AppPage>("home");
   const [panel, setPanel] = useState<Panel>();
+  const [chat, setChat] = useState<{ context?: WindChatContext; voice?: boolean }>();
+  const studyRevision = useRef(0);
   const [cityArrival, setCityArrival] = useState<CityArrival>();
   const [mode, setMode] = useLocalStorage("denc.wind.mood", defaultControlMode, readControlMode);
   const [preferences, setPreferences] = useLocalStorage("denc.wind.preferences", defaultPreferences, readWindPreferences);
@@ -43,14 +47,33 @@ export default function App() {
   const [difficulty, setDifficulty] = useLocalStorage<Difficulty>("denc.learning.difficulty", 2, readDifficulty);
   const [reduceMotion, setReduceMotion] = useLocalStorage("denc.app.reduceMotion", false, readBoolean);
   const motionReduced = useReducedMotion(reduceMotion);
-  const reactions = useWindReactions(mode, preferences, page === "home" && !panel);
+  const pageVisible = usePageVisibility();
+  const reactions = useWindReactions(mode, preferences, page === "home" && !panel && !chat && pageVisible);
   const reportedOverruns = useRef(new Set<ExpenseCategory>());
+  const visitLogged = useRef(false);
+
+  useEffect(() => {
+    if (visitLogged.current) return;
+    visitLogged.current = true;
+    try {
+      const current = Date.now();
+      const last = Number(localStorage.getItem("denc.wind.lastVisit"));
+      if (last > 0 && current - last > 86_400_000) reactions.enqueue({ type: "welcome" });
+      localStorage.setItem("denc.wind.lastVisit", String(current));
+    } catch { /* The assistant stays available without local storage. */ }
+  }, [reactions]);
+
+  function chooseMode(next: ControlMode) {
+    if (mode === next) return;
+    setMode(next);
+    reactions.enqueue({ type: "settings" });
+  }
 
   const settings: SettingsProps = {
     preferences,
     reduceMotion,
     mode,
-    onMode: setMode,
+    onMode: chooseMode,
     onPreference: (setting, checked) => setPreferences((previous) => ({ ...previous, [setting]: checked })),
     onReduceMotion: setReduceMotion,
   };
@@ -64,14 +87,21 @@ export default function App() {
         reactions.enqueue({ type: "budget", category });
       }
     }
+    if (nextPage === "profile") reactions.enqueue({ type: "profile", xp: getLearningSummary(progress).xp });
     if (nextPage !== "tasks") setCityArrival(undefined);
     setPage(nextPage);
     window.scrollTo(0, 0);
   }
 
   const openSettings = () => setPanel({ type: "settings" });
-  const openStudy = (entry: StudyEntry = {}) => setPanel({ type: "study", entry });
+  const openStudy = (entry: StudyEntry = {}) => {
+    setChat(undefined);
+    setPanel({ type: "study", entry, revision: ++studyRevision.current });
+  };
   const closePanel = () => setPanel(undefined);
+  const openChat = (context?: WindChatContext, voice = false) => {
+    if (!preferences.assistantOff) setChat({ context, voice });
+  };
 
   function openTransaction(transaction: Transaction) {
     setPanel({ type: "transaction", transaction });
@@ -122,7 +152,7 @@ export default function App() {
     };
     saveProgress(next);
     if (!firstCompletion) return { earned, improved: false, topicComplete: false };
-    reactions.enqueue({ type: "lesson", id: exercise.id, name: exercise.title });
+    reactions.enqueue({ type: "lesson", id: exercise.id, name: exercise.title, difficult: exercise.difficulty >= 4 });
     const before = getTopicProgress(exercise.topic, previous);
     const after = getTopicProgress(exercise.topic, next);
     const topicComplete = after.mastered && !before.mastered;
@@ -136,35 +166,37 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell" data-reduce-motion={reduceMotion || undefined}>
-      <AppHeader onSettings={openSettings} />
+    <div className="app-shell" data-reduce-motion={reduceMotion || undefined} data-wind-hidden={!pageVisible || undefined}>
+      <AppHeader onSettings={openSettings} onChat={page !== "home" && !preferences.assistantOff ? () => openChat() : undefined} />
       <main>
-        {page === "home" && <HomePage mode={mode} onMode={setMode} preferences={preferences} reaction={reactions.active}
-          panelOpen={Boolean(panel)} onChat={() => setPanel({ type: "chat" })} onSettings={openSettings}
+        {page === "home" && <HomePage mode={mode} onMode={chooseMode} preferences={preferences} reaction={reactions.active}
+          panelOpen={Boolean(panel || chat)} conversationOpen={Boolean(chat)} pageVisible={pageVisible} motionReduced={motionReduced}
+          onDismiss={reactions.dismiss} onChat={() => openChat()} onVoice={preferences.voiceEnabled ? () => openChat(undefined, true) : undefined} onSettings={openSettings}
           onTransaction={openTransaction} />}
-        {page === "budget" && <BudgetPage preferences={preferences} />}
+        {page === "budget" && <BudgetPage mode={mode} preferences={preferences} motionReduced={motionReduced}
+          onGoal={(goal) => openChat({ type: "goal", ...goal })} />}
         {page === "tasks" && <TasksPage progress={progress} mode={mode} preferences={preferences}
-          motionReduced={motionReduced} panelOpen={Boolean(panel)} onCompleteLesson={completeLesson}
-          difficulty={difficulty} onStudy={openStudy} onAttempt={submitExercise} onDraft={saveDraft} arrival={cityArrival} />}
+          motionReduced={motionReduced} panelOpen={Boolean(panel || chat)} chatOpen={Boolean(chat)} onCompleteLesson={completeLesson}
+          difficulty={difficulty} onStudy={openStudy} onAttempt={submitExercise} onDraft={saveDraft} arrival={cityArrival} onChat={openChat} />}
         {page === "profile" && <ProfilePage progress={progress} settings={settings} onStudy={openStudy} />}
       </main>
       <BottomNavigation page={page} onNavigate={navigate} />
       {panel?.type === "settings" && (
         <DialogSheet title="Настройки" className="dialog-sheet--settings" onClose={closePanel}><SettingsPanel {...settings} /></DialogSheet>
       )}
-      {panel?.type === "chat" && !preferences.assistantOff && (
-        <WindChat preferences={preferences} mode={mode} onStudy={openStudy} onClose={closePanel} />
-      )}
       {panel?.type === "transaction" && (
         <TransactionSheet transaction={panel.transaction} preferences={preferences} mode={mode} answer={answers[panel.transaction.id]}
           onAnswer={(answer) => answerTransaction(panel.transaction, answer)}
-          onStudy={openStudy}
+          onStudy={openStudy} covered={Boolean(chat)} onChat={() => openChat({ type: "transaction", transaction: panel.transaction })}
           onClose={closePanel} />
       )}
       {panel?.type === "study" && (
-        <StudyDialog entry={panel.entry} difficulty={difficulty} onDifficulty={setDifficulty} onReturnToCity={returnToCity}
+        <StudyDialog key={panel.revision} entry={panel.entry} difficulty={difficulty} onDifficulty={setDifficulty} onReturnToCity={returnToCity}
           progress={progress} onAttempt={submitExercise} onDraft={saveDraft} motionReduced={motionReduced}
-          showWind={!preferences.assistantOff} onClose={closePanel} />
+          showWind={!preferences.assistantOff} onClose={closePanel} onChat={openChat} chatOpen={Boolean(chat)} />
+      )}
+      {chat && !preferences.assistantOff && (
+        <WindChat preferences={preferences} mode={mode} context={chat.context} openVoice={chat.voice} onStudy={openStudy} onClose={() => setChat(undefined)} />
       )}
     </div>
   );

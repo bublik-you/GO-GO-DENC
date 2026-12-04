@@ -4,3 +4,5 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 public/*.md
+/.env.wind
+/wind-preview/
