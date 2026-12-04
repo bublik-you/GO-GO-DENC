@@ -57,7 +57,11 @@ export function WindChat({ preferences, mode, context, openVoice, onStudy, onClo
 
   useEffect(() => {
     const log = conversation.current;
-    if (log) log.scrollTop = log.scrollHeight;
+    const newest = log?.lastElementChild;
+    if (log && newest) {
+      const start = newest.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop;
+      log.scrollTop = Math.min(start, log.scrollHeight - log.clientHeight);
+    }
   }, [messages, loading]);
 
   useEffect(() => { if (tab === "text") input.current?.focus(); }, [tab]);
@@ -184,7 +188,7 @@ export function WindChat({ preferences, mode, context, openVoice, onStudy, onClo
         }} onSilent={() => { voice.current?.setSilent(!silent); setSilent(!silent); }}
         onVolume={(value) => { voice.current?.setVolume(value); setVolume(value); }} />}
       {tab === "text" && error && <p className="wind-chat-error" role="status">{error}</p>}
-      <div ref={conversation} className="chat-log" role="log" aria-label={tab === "voice" ? "Расшифровка разговора" : "Сообщения"}>
+      <div ref={conversation} className="chat-log" role="log" tabIndex={0} aria-label={tab === "voice" ? "Расшифровка разговора" : "Сообщения"}>
         {messages.map(({ from, text, conceptIds }, index) => {
           const concepts = conceptIds?.flatMap((id) => { const concept = conceptById.get(id); return concept ? [concept] : []; }) ?? [];
           const ids = [...new Set(concepts.flatMap((concept) => concept.sources))];

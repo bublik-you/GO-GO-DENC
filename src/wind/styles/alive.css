@@ -1,7 +1,7 @@
 .wind-stage { overflow: clip; overflow-clip-margin: 4px; }
 .wind-header-actions { display: flex; align-items: center; gap: .45rem; }
-.speech-actions { grid-area: action; display: flex; align-items: center; gap: .3rem; }
-.speech-actions .speech-action { min-block-size: 2.45rem; white-space: nowrap; }
+.speech-actions { grid-area: action; display: flex; align-items: center; gap: .3rem; margin-block-start: .2rem; }
+.speech-actions .speech-action { min-block-size: 2.75rem; white-space: nowrap; }
 .speech-mic, .speech-dismiss {
   display: grid;
   place-items: center;
@@ -12,12 +12,9 @@
   background: #eaf0dc;
   color: #233320;
 }
-.speech-mic { inline-size: 2.45rem; block-size: 2.45rem; }
+.speech-mic { inline-size: 2.75rem; block-size: 2.75rem; }
 .speech-mic:hover, .speech-dismiss:hover { background: #dce8c8; }
-.speech-dismiss { inline-size: 2rem; block-size: 2rem; }
-.wind-speech:has(.speech-dismiss) { grid-template-areas: "tone dismiss" "message message" "action action"; }
-.speech-dismiss { grid-area: dismiss; justify-self: end; }
-.wind-speech:has(.speech-dismiss) .speech-actions { margin-block-start: .22rem; }
+.speech-dismiss { grid-area: dismiss; justify-self: end; inline-size: 2rem; block-size: 2rem; }
 .wind-speech:has(.speech-dismiss) .speech-live p { font-size: clamp(.86rem, 3.9vw, 1.18rem); }
 .mascot-button:hover .wind-illustration[data-activity="idle"] { --pupil-x: 3px; }
 .goal-wind-button {
@@ -84,7 +81,7 @@
 }
 .wind-chat-modes button[aria-pressed="true"] { border-color: #e1fb8b; background: #d9ff55; color: #20330d; }
 .wind-chat-modes button:focus-visible { outline-color: #def88c; }
-.dialog-sheet--wind-chat .chat-log { margin-block: .35rem; min-block-size: 6rem; max-block-size: min(35dvh, 16.25rem); }
+.dialog-sheet--wind-chat .chat-log { margin-block: .35rem; min-block-size: 6rem; max-block-size: min(42dvh, 23rem); }
 .dialog-sheet--wind-chat .chat-message--wind .chat-message-content > p { background: #edf2e4; }
 .wind-chat-connection { margin-block: .55rem; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: .65rem; font-size: .875rem; }
 .wind-chat-connection summary { padding-block: .25rem; cursor: pointer; font-weight: 680; }

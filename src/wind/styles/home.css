@@ -111,7 +111,7 @@
   grid-area: speech;
   position: relative;
   display: grid;
-  grid-template-areas: "tone action" "message message";
+  grid-template-areas: "tone dismiss" "message message" "action action";
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: .25rem var(--space-2);

@@ -29,8 +29,11 @@ for (const viewport of viewports) {
     const operations = await page.getByRole("region", { name: "Операции по карте" }).boundingBox();
     const mascot = await page.getByRole("button", { name: "Нажать на WIND" }).boundingBox();
     const modes = await page.getByRole("group", { name: "Режим контроля расходов" }).boundingBox();
+    const modeName = await page.locator(".speech-tone").boundingBox();
+    const write = await page.getByRole("button", { name: "Написать WIND" }).boundingBox();
     expect(operations!.y + operations!.height).toBeLessThanOrEqual(dock!.y);
     expect(mascot!.y + mascot!.height).toBeLessThanOrEqual(modes!.y);
+    expect(modeName!.y + modeName!.height).toBeLessThanOrEqual(write!.y);
     await page.screenshot({ path: test.info().outputPath("home.png"), animations: "disabled" });
 
     const history = page.getByRole("region", { name: "История операций" });
