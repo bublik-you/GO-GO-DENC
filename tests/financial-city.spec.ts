@@ -171,12 +171,12 @@ test("a lesson can be retried and earns one lasting upgrade before WIND processe
   await navigate(page, "WIND");
   const face = page.locator(".wind-stage .wind-illustration");
   await expect(face).toHaveAttribute("data-emotion", "concerned");
-  await expect(face.locator("[data-effect]")).toHaveAttribute("data-effect", "alert");
+  await expect(face).toHaveAttribute("data-gesture", "point");
   await expect(page.locator(".speech-category")).toHaveText("Подписки");
-  await page.clock.fastForward(4500);
-  await expect(face).toHaveAttribute("data-emotion", "celebrate");
+  await page.clock.fastForward(5600);
+  await expect(face).toHaveAttribute("data-emotion", "happy");
   await expect(face.locator("[data-effect]")).toHaveAttribute("data-effect", "sun");
-  await page.clock.fastForward(4500);
+  await page.clock.fastForward(5600);
   await expect(face).toHaveAttribute("data-emotion", "calm");
   await expect(face.locator("[data-effect]")).toHaveCount(0);
 

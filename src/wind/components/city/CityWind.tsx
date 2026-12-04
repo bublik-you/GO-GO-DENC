@@ -1,17 +1,18 @@
 import { useLayoutEffect, useRef } from "react";
 import { walkRoute, type Point } from "../../data/city";
-import type { WindEffect, WindEmotion } from "../../data/windReactions";
+import type { WindEffect, WindEmotion, WindGesture } from "../../data/windReactions";
 import { WindCharacter } from "../WindCharacter";
 
 export type CityWalk = { from: Point; to: Point; duration: number };
 
 const translate = ({ x, y }: Point) => `translate(${x}px, ${y}px)`;
 
-export function CityWind({ position, walk, emotion, effect, caption, motionReduced }: {
+export function CityWind({ position, walk, emotion, effect, gesture, caption, motionReduced }: {
   position: Point;
   walk?: CityWalk;
   emotion: WindEmotion;
   effect?: WindEffect;
+  gesture?: WindGesture;
   caption?: string;
   motionReduced: boolean;
 }) {
@@ -38,7 +39,7 @@ export function CityWind({ position, walk, emotion, effect, caption, motionReduc
   return (
     <div ref={figure} className="city-guide" data-walking={Boolean(walk) || undefined}
       style={{ transform: translate(walk?.to ?? position) }} aria-hidden="true">
-      <div className="city-guide-body"><WindCharacter emotion={emotion} effect={effect} /></div>
+      <div className="city-guide-body"><WindCharacter emotion={emotion} effect={effect} gesture={walk ? "walk" : gesture} /></div>
       {caption && <span className="city-guide-caption">{caption}</span>}
     </div>
   );

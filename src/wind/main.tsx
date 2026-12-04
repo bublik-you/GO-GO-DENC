@@ -10,6 +10,7 @@ import "./styles/pages.css";
 import "./styles/city.css";
 import "../wind-knowledge/knowledge.css";
 import "../wind-knowledge/tasks.css";
+import "./styles/alive.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

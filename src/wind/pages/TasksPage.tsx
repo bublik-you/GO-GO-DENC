@@ -5,6 +5,7 @@ import { PracticeExercise, type OnAttempt } from "../../wind-knowledge/component
 import type { StudyEntry } from "../../wind-knowledge/components/StudyDialog";
 import { TaskScreen } from "../../wind-knowledge/components/tasks/TaskScreen";
 import type { Difficulty, Exercise } from "../../wind-knowledge/types";
+import type { WindChatContext } from "../behavior/localWind";
 import { BuildingInfo } from "../components/city/BuildingInfo";
 import { CityMap, focusPoint } from "../components/city/CityMap";
 import type { CityWalk } from "../components/city/CityWind";
@@ -13,6 +14,7 @@ import { LessonExercise } from "../components/LessonExercise";
 import { cityLocations, entrance, readCityLocation, type CityLocation, type CityLocationId } from "../data/city";
 import { getLearningSummary, getTopicProgress, topicCount, topics, type LearningProgress, type Lesson, type TopicId } from "../data/lessons";
 import { windMessages, type ControlMode, type WindPreferences } from "../data/wind";
+import { reactionFor } from "../data/windReactions";
 import { useCityCamera } from "../hooks/useCityCamera";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 
@@ -24,17 +26,19 @@ type CityScene =
 
 export type CityArrival = { topic: TopicId; earned: number };
 
-export function TasksPage({ progress, preferences, mode, motionReduced, panelOpen, onCompleteLesson, difficulty, onStudy, onAttempt, onDraft, arrival }: {
+export function TasksPage({ progress, preferences, mode, motionReduced, panelOpen, chatOpen, onCompleteLesson, difficulty, onStudy, onAttempt, onDraft, arrival, onChat }: {
   progress: LearningProgress;
   preferences: WindPreferences;
   mode: ControlMode;
   motionReduced: boolean;
   panelOpen: boolean;
+  chatOpen: boolean;
   onCompleteLesson: (lesson: Lesson) => boolean;
   difficulty: Difficulty;
   onStudy: (entry?: StudyEntry) => void;
   onAttempt: OnAttempt;
   onDraft: (id: string, value: unknown) => void;
+  onChat: (context: WindChatContext) => void;
   arrival?: CityArrival;
 }) {
   const [scene, setScene] = useState<CityScene>({ type: "map" });
@@ -51,6 +55,7 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
   const building = scene.type === "building" ? scene : undefined;
   const lessonDraft = building?.lesson && progress.drafts[building.lesson.id];
   const spotlight = scene.type === "map" ? undefined : scene.location;
+  const topicReaction = spotlight?.topic ? reactionFor({ type: "topic", topic: spotlight.topic }, mode, preferences) : undefined;
   const camera = useCityCamera(spotlight && focusPoint(spotlight));
 
   useEffect(() => {
@@ -137,7 +142,7 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
       <div className="city-scene-frame">
         <CityMap camera={camera} progress={progress} nextTopic={nextTopic} guide={guide} mode={mode}
           spotlight={spotlight?.id} walk={approach?.walk} guideLocation={guideLocation} guideCaption={approach?.location.name}
-          motionReduced={motionReduced} celebration={celebration?.location.id} onChoose={choose} />
+          motionReduced={motionReduced} celebration={celebration?.location.id} topicReaction={topicReaction} onChoose={choose} />
         {celebration && (
           <div className="city-celebration">
             <span className="city-celebration-icon"><Flag size={22} aria-hidden="true" /></span>
@@ -158,10 +163,10 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
         <button type="button" onClick={() => onStudy({ section: "catalog" })}>Все задания</button>
       </div>
       {building && (
-        <DialogSheet title={building.location.name} covered={Boolean(building.exercise || building.lesson)}
+        <DialogSheet title={building.location.name} covered={Boolean(building.exercise || building.lesson || chatOpen)}
           className={`dialog-sheet--city ${building.exchange ? "dialog-sheet--knowledge" : building.location.topic || building.location.id === "bonus" ? "dialog-sheet--task-module" : ""}`} onClose={closeBuilding}>
           {building.exchange ? <ExchangeLab /> : <BuildingInfo location={building.location} progress={progress} difficulty={difficulty}
-            showWind={guide} motionReduced={motionReduced}
+            showWind={guide} motionReduced={motionReduced} guideMessage={topicReaction?.message}
             onStart={(lesson) => setScene((current) => current.type === "building" && !current.lesson && !current.exercise ? { ...current, lesson } : current)}
             onPractice={(exercise) => setScene((current) => current.type === "building" && !current.lesson && !current.exercise ? { ...current, exercise } : current)}
             onExchange={() => setScene({ ...building, exchange: true })}
@@ -169,9 +174,10 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
         </DialogSheet>
       )}
       {building?.exercise && (
-        <TaskScreen title={building.exercise.title} label="Учебное задание" xp={xp} onBack={closeTask}>
+        <TaskScreen title={building.exercise.title} label="Учебное задание" xp={xp} onBack={closeTask} covered={chatOpen}>
           <PracticeExercise key={building.exercise.id} exercise={building.exercise} showWind={guide} motionReduced={motionReduced}
               initialDraft={progress.drafts[building.exercise.id]} onDraft={onDraft}
+              onChat={() => { if (building.exercise) onChat({ type: "lesson", title: building.exercise.title, topic: building.exercise.topic }); }}
               onAttempt={(exercise, correct) => {
                 const outcome = onAttempt(exercise, correct);
                 const { earned, improved } = outcome;
@@ -181,9 +187,10 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
         </TaskScreen>
       )}
       {building?.lesson && (
-        <TaskScreen title={building.lesson.name} label="Демо-задание" xp={xp} onBack={closeTask}>
+        <TaskScreen title={building.lesson.name} label="Демо-задание" xp={xp} onBack={closeTask} covered={chatOpen}>
           <LessonExercise key={building.lesson.id} lesson={building.lesson} showWind={guide} motionReduced={motionReduced}
               draft={typeof lessonDraft === "number" ? lessonDraft : undefined} onDraft={onDraft}
+              onChat={() => { if (building.lesson) onChat({ type: "lesson", title: building.lesson.name, topic: building.location.topic }); }}
               complete={progress.completed.includes(building.lesson.id)} earned={building.earned !== undefined}
               onComplete={() => {
                 if (building.lesson && onCompleteLesson(building.lesson)) {

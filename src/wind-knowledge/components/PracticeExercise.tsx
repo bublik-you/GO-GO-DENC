@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Check, CircleHelp, Flag, Lightbulb } from "lucide-react";
 import { WindCharacter } from "../../wind/components/WindCharacter";
+import { lessonPose } from "../../wind/data/windReactions";
 import { activityNames, levels, scenarioById } from "../catalog";
 import { parseNumber, roundMoney, scenarioTotals } from "../finance.mjs";
 import { gradeTask, readTaskDraft, taskStages, type StoryDraft, type TaskDraft } from "../taskState.mjs";
@@ -183,10 +184,11 @@ function ChoiceOptions({ name, kind, options, value, onChange }: {
   );
 }
 
-export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, onNext, nextLabel, showWind, motionReduced }: {
+export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, onNext, nextLabel, showWind, motionReduced, onChat }: {
   exercise: Exercise; onAttempt: OnAttempt; onNext?: (outcome: AttemptOutcome) => void;
   nextLabel?: string; showWind: boolean; motionReduced: boolean;
   initialDraft?: TaskDraft; onDraft: (id: string, value: unknown) => void;
+  onChat?: () => void;
 }) {
   const [value, setValue] = useState(initialDraft);
   const [feedback, setFeedback] = useState<AttemptOutcome & { correct: boolean }>();
@@ -209,9 +211,7 @@ export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, o
   return (
     <section className="knowledge-practice" data-format={exercise.activity.kind}>
       <div className="task-lesson-brief">
-        {showWind && <div className="task-lesson-guide"><WindCharacter
-          emotion={feedback ? feedback.correct ? celebration ? "celebrate" : "happy" : "thinking" : "curious"}
-          effect={feedback ? feedback.correct ? "sun" : "question" : undefined} /></div>}
+        {showWind && <div className="task-lesson-guide"><WindCharacter {...lessonPose(feedback?.correct, celebration)} /></div>}
         <div className="task-lesson-copy">
           <div className="knowledge-caption"><span>{activityNames[exercise.activity.kind]}</span><span>Уровень {exercise.difficulty} · {levels[exercise.difficulty]}</span></div>
           <p>{exercise.situation}</p>
@@ -244,6 +244,7 @@ export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, o
       {feedback?.correct && onNext && <button type="button" className="primary-button" onClick={() => onNext(feedback)}>
         {feedback.topicComplete ? "Вернуться к зданию" : nextLabel ?? "Дальше"}
       </button>}
+      {feedback?.correct && showWind && onChat && <button type="button" className="knowledge-link-button" onClick={onChat}>Обсудить решение с WIND</button>}
       <Sources ids={exercise.sources} />
     </section>
   );

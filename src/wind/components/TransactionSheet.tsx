@@ -11,13 +11,15 @@ import { reactionFor } from "../data/windReactions";
 import { CategoryIcon } from "./TransactionList";
 import { DialogSheet } from "./DialogSheet";
 
-export function TransactionSheet({ transaction, answer, preferences, mode, onAnswer, onStudy, onClose }: {
+export function TransactionSheet({ transaction, answer, preferences, mode, onAnswer, onStudy, onChat, covered, onClose }: {
   transaction: Transaction;
   answer?: TransactionAnswer;
   preferences: WindPreferences;
   mode: ControlMode;
   onAnswer: (answer: TransactionAnswer) => void;
   onStudy: (entry: StudyEntry) => void;
+  onChat: () => void;
+  covered: boolean;
   onClose: () => void;
 }) {
   const { date, time, category, type, amount } = transaction;
@@ -32,7 +34,7 @@ export function TransactionSheet({ transaction, answer, preferences, mode, onAns
   const answerOptions = transactionAnswerOptions[type];
 
   return (
-    <DialogSheet title={transaction.name} label="Демо-операция" onClose={onClose}>
+    <DialogSheet title={transaction.name} label="Демо-операция" covered={covered} onClose={onClose}>
       <div className="transaction-detail">
         <CategoryIcon category={category} />
         <div><strong>{transactionCategories[category]}</strong><span>{date}, {time}</span></div>
@@ -72,6 +74,7 @@ export function TransactionSheet({ transaction, answer, preferences, mode, onAns
           )}
         </section>
       )}
+      {!preferences.assistantOff && <button type="button" className="knowledge-link-button" onClick={onChat}>Обсудить с WIND</button>}
     </DialogSheet>
   );
 }

@@ -1,36 +1,76 @@
 import { getCategoryBudget } from "./budget";
+import type { CurriculumTopic } from "../../wind-knowledge/types";
+import type { WindIntent } from "../behavior/windConversation.mjs";
 import { formatRubles, transactionCategories, type ExpenseCategory, type Transaction } from "./transactions";
 import { getControlMode, type ControlMode, type WindPreferences } from "./wind";
 
 export type WindEmotion =
   | "calm" | "curious" | "thinking" | "doubtful" | "happy"
-  | "surprised" | "concerned" | "serious" | "angry" | "celebrate";
+  | "surprised" | "concerned" | "serious" | "angry" | "celebrate" | "resting" | "listening" | "speaking";
 
-export type WindEffect = "sun" | "question" | "alert" | "plus" | "thought";
+export type WindEffect = "sun";
+export type WindGesture = "point" | "cross" | "wave" | "listen" | "speak" | "walk";
 
 export type WindEvent =
   | { type: "purchase"; transaction: Transaction; planned: boolean }
   | { type: "income"; transaction: Transaction }
   | { type: "budget"; category: ExpenseCategory }
-  | { type: "lesson"; id: string; name: string };
+  | { type: "lesson"; id: string; name: string; correct?: boolean; difficult?: boolean }
+  | { type: "topic"; topic: CurriculumTopic }
+  | { type: "goal"; name: string; saved: number; target: number }
+  | { type: "welcome" }
+  | { type: "profile"; xp: number }
+  | { type: "settings" };
 
 export type WindReaction = {
   emotion: WindEmotion;
   effect?: WindEffect;
+  gesture?: WindGesture;
   message: string;
   priority: number;
   category?: ExpenseCategory;
   overBudget?: boolean;
 };
 
-export const reactionDuration = 4400;
+export const reactionDuration = 5500;
+
+const topicMessages: Record<CurriculumTopic, string> = {
+  budget: "Здесь можно распределить расходы и проверить, что останется до следующего поступления.",
+  habits: "Можно сравнить цену по акции с другими предложениями и разобрать, что повлияло на решение.",
+  savings: "Выбери сумму и срок. Посмотрим, какой регулярный взнос приблизит к цели.",
+  banking: "Здесь можно разобраться во вкладах, картах и банковских условиях.",
+  credit: "Сравним полную стоимость кредита и выясним, как платежи влияют на доступный бюджет.",
+  investing: "На учебной бирже можно проверить, как события влияют на цены акций и облигаций.",
+  taxes: "Здесь разберёмся, чем отличаются доход, налог и сумма после удержания.",
+  security: "Потренируйся узнавать подозрительные сообщения и проверять, кто их отправил.",
+};
+
+const speechEmotions: Partial<Record<WindIntent, WindEmotion>> = {
+  greet: "happy", thanks: "happy", mood: "happy", support: "concerned",
+  finance: "curious", "follow-up": "curious", private: "serious", urgent: "concerned",
+};
+
+export function conversationPose(state: "listening" | "thinking" | "speaking" | "idle", intent?: WindIntent):
+  { emotion: WindEmotion; gesture?: WindGesture } {
+  if (state === "speaking") return { emotion: (intent && speechEmotions[intent]) || "speaking", gesture: "speak" };
+  if (state === "thinking") return { emotion: "thinking" };
+  return { emotion: "listening", gesture: "listen" };
+}
+
+export function lessonPose(correct: boolean | undefined, difficult = false): Pick<WindReaction, "emotion" | "effect" | "gesture"> {
+  if (correct === undefined) return { emotion: "listening", gesture: "listen" };
+  return correct ? { emotion: difficult ? "celebrate" : "happy", effect: "sun" } : { emotion: "thinking" };
+}
 
 export function windEventKey(event: WindEvent) {
   switch (event.type) {
     case "purchase": return `purchase:${event.transaction.id}:${event.planned}`;
     case "income": return `income:${event.transaction.id}`;
     case "budget": return `budget:${event.category}`;
-    case "lesson": return `lesson:${event.id}`;
+    case "lesson": return `lesson:${event.id}:${event.correct !== false}`;
+    case "topic": return `topic:${event.topic}`;
+    case "goal": return `goal:${event.name}:${event.saved}`;
+    default: return event.type;
   }
 }
 
@@ -48,7 +88,7 @@ function budgetReaction(category: ExpenseCategory, mode: ControlMode): WindReact
 
   return {
     emotion: mode === "maximum" ? "angry" : mode === "demanding" ? "serious" : "concerned",
-    effect: "alert", priority: 4, category, overBudget: true,
+    gesture: mode === "supportive" ? "point" : "cross", priority: 4, category, overBudget: true,
     message: `${name} на ${overrun} выше лимита. ${nextStep}`,
   };
 }
@@ -72,7 +112,7 @@ function purchaseReaction(transaction: Transaction, planned: boolean, mode: Cont
   }
   if (!plan || plan.remaining < 0) {
     return {
-      emotion: "thinking", effect: "thought", priority: 2,
+      emotion: "thinking", priority: 2,
       message: "Какой лимит ты хотел оставить для этой категории? С ним будет проще оценить покупку.",
     };
   }
@@ -82,13 +122,13 @@ function purchaseReaction(transaction: Transaction, planned: boolean, mode: Cont
   const remaining = formatRubles(plan.remaining);
   if (mode === "maximum" && nearLimit && material) {
     return {
-      emotion: "angry", effect: "alert", priority: 3, category,
+      emotion: "serious", gesture: "point", priority: 3, category,
       message: `Покупка вне плана. Осталось ${remaining}. Сверим будущие покупки и решим, какие можно перенести?`,
     };
   }
   if (mode === "demanding" || mode === "maximum") {
     return {
-      emotion: nearLimit ? "serious" : "doubtful", effect: nearLimit ? "alert" : "question", priority: 2,
+      emotion: "thinking", gesture: nearLimit ? "point" : undefined, priority: 2,
       category: nearLimit ? category : undefined,
       message: nearLimit
         ? `Покупка вне плана. В категории осталось ${remaining}. Сверим сумму с ближайшими покупками?`
@@ -96,8 +136,8 @@ function purchaseReaction(transaction: Transaction, planned: boolean, mode: Cont
     };
   }
   return {
-    emotion: "surprised", effect: "question", priority: 2,
-    message: getControlMode("supportive").preview,
+    emotion: "surprised", priority: 2,
+    message: `Эта покупка вне плана. В категории осталось ${remaining}. Хочешь сверить её с ближайшими тратами?`,
   };
 }
 
@@ -107,12 +147,32 @@ export function reactionFor(event: WindEvent, mode: ControlMode, preferences: Wi
     case "purchase": return purchaseReaction(event.transaction, event.planned, mode, preferences);
     case "budget": return preferences.budgetAlerts ? budgetReaction(event.category, mode) : undefined;
     case "income": return preferences.purchaseQuestions ? {
-      emotion: "curious", effect: "plus", priority: 1,
+      emotion: "curious", gesture: "wave", priority: 1,
       message: `Демо-пополнение ${formatRubles(event.transaction.amount)}. Распределим сумму между расходами, накоплениями и целями?`,
     } : undefined;
-    case "lesson": return {
-      emotion: "celebrate", effect: "sun", priority: 2,
-      message: `Урок «${event.name}» пройден. Результат уже в профиле!`,
+    case "lesson": return event.correct === false ? {
+      ...lessonPose(false), priority: 2, message: "Давай сверим решение. В этом задании есть подсказка.",
+    } : {
+      ...lessonPose(true, event.difficult), priority: 2,
+      message: `Урок «${event.name}» пройден. Результат уже в профиле.`,
     };
+    case "topic": return preferences.learningReminders ? {
+      emotion: "curious", gesture: "point", priority: 1, message: topicMessages[event.topic],
+    } : undefined;
+    case "goal": return event.saved >= event.target ? {
+      emotion: "celebrate", effect: "sun", priority: 3, message: `Цель «${event.name}» достигнута! Собрано ${formatRubles(event.saved)}.`,
+    } : {
+      emotion: "curious", gesture: "point", priority: 1,
+      message: `На цель «${event.name}» отложено ${formatRubles(event.saved)}. До цели осталось ${formatRubles(event.target - event.saved)}.`,
+    };
+    case "profile": return preferences.learningReminders ? {
+      emotion: "happy", priority: 1, message: `В твоём профиле ${event.xp} XP. Можешь продолжить урок или повторить знакомую тему.`,
+    } : undefined;
+    case "settings": return {
+      emotion: "calm", priority: 1, message: getControlMode(mode).lines[0],
+    };
+    case "welcome": return preferences.initiativeMessages ? {
+      emotion: "happy", gesture: "wave", priority: 0, message: "Привет! Можно продолжить с привычной темы или просто поговорить.",
+    } : undefined;
   }
 }

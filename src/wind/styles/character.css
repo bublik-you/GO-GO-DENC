@@ -25,7 +25,6 @@
 
 .wind-lift, .wind-body, .wind-feet { transform-box: fill-box; transform-origin: 54% 94%; }
 .wind-lift { animation: wind-float var(--float-duration) ease-in-out infinite; }
-.wind-body[data-tapped] { animation: wind-hop 460ms var(--ease-out) both; }
 .wind-feet { animation: wind-step var(--float-duration) ease-in-out infinite; }
 .wind-arm { transform-box: fill-box; transition: opacity var(--motion-standard); }
 .wind-arm--left { transform-origin: right top; animation: wind-wave calc(var(--float-duration) * 1.22) ease-in-out infinite; }
@@ -65,7 +64,7 @@
   --brow-left-y: -3px; --brow-right-y: -5px; --eye-left-scale: .82; --eye-right-scale: .84; --arm-wave: -15deg;
 }
 .wind-illustration[data-emotion="celebrate"] .wind-body { animation: wind-cheer 850ms var(--ease-out) both; }
-.wind-illustration[data-emotion="happy"] .wind-body { animation: wind-cheer 640ms var(--ease-out) both; }
+.wind-illustration[data-emotion="happy"]:not([data-gesture="speak"]) .wind-body { animation: wind-cheer 640ms var(--ease-out) both; }
 .wind-illustration[data-emotion="angry"] .wind-arm { opacity: 0; }
 .wind-illustration[data-emotion="angry"] .wind-crossed-arms { opacity: 1; }
 .wind-illustration:is([data-emotion="thinking"], [data-emotion="curious"]) .wind-pupil { animation: wind-look 3.4s ease-in-out infinite; }
@@ -79,7 +78,6 @@
 
 .wind-effect { transform-box: fill-box; transform-origin: center; }
 .wind-effect--sun { animation: wind-sun 3.4s var(--ease-out) both; }
-.wind-effect--sign { animation: wind-sign 360ms var(--ease-out) both; }
 .wind-illustration[data-static] * { animation: none; transition: none; }
 
 .wind-lines { inline-size: 1.875rem; block-size: 1.25rem; fill: none; color: #638038; opacity: 0; }
@@ -110,12 +108,6 @@
   0%, 100% { transform: translateX(-3px); }
   42%, 60% { transform: translateX(3px); }
 }
-@keyframes wind-hop {
-  0%, 100% { transform: translateY(0) scale(1); }
-  15% { transform: translateY(4px) scale(1.05, .95); }
-  48% { transform: translateY(-18px) scale(.97, 1.04); }
-  80% { transform: translateY(2px) scale(1.025, .98); }
-}
 @keyframes wind-cheer {
   0%, 100% { transform: translateY(0) scale(1); }
   14% { transform: translateY(3px) scale(1.05, .96); }
@@ -123,14 +115,51 @@
   74% { transform: translateY(-2px) scale(1.02, .98); }
 }
 @keyframes wind-sun {
-  0% { opacity: 0; transform: translate(-7px, 34px) scale(.72); }
-  24%, 66% { opacity: 1; transform: translate(4px, -12px) scale(1); }
-  100% { opacity: 0; transform: translate(6px, -16px) scale(.92); }
+  0% { opacity: 0; transform: translate(-7px, 48px) scale(.72); }
+  25%, 64% { opacity: .94; transform: translate(6px, -18px) scale(1); }
+  100% { opacity: 0; transform: translate(10px, -25px) scale(.94); }
 }
-@keyframes wind-sign {
-  from { opacity: 0; transform: translateY(6px) scale(.88); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+
+.wind-tuck {
+  --tuck: var(--wind-tuck, 0);
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translate(calc(var(--tuck) * var(--tuck-x, 0px)), calc(var(--tuck) * var(--tuck-y, 0px)))
+    scale(calc(1 - var(--tuck) * .68));
 }
+.wind-tuck--left { --tuck-x: 61px; --tuck-y: -25px; }
+.wind-tuck--right { --tuck-x: -66px; --tuck-y: 1px; }
+.wind-tuck--feet { --tuck-y: -66px; }
+.wind-body-shade { opacity: calc(1 - var(--wind-tuck, 0) * .78); }
+.wind-air { opacity: 0; stroke: #bded6c; stroke-width: 2.3; pointer-events: none; }
+.wind-illustration:is([data-activity="breeze"], [data-activity="whirl"]) .wind-air { animation: wind-air-pass 3.25s ease-in-out both; }
+.wind-illustration:is([data-activity="breeze"], [data-activity="travel"], [data-activity="whirl"], [data-activity="cloud"], [data-activity="engaged"]) .wind-lift { animation: none; }
+.wind-illustration[data-gesture="point"] { --pupil-x: 5px; }
+.wind-illustration[data-gesture="point"] .wind-arm--right { transform: rotate(-20deg); animation: none; }
+.wind-illustration[data-gesture="point"] .wind-pupil { animation: none; }
+.wind-illustration[data-gesture="wave"] .wind-arm--right { animation: wind-wave-hello 780ms var(--ease-out) 2; }
+.wind-illustration[data-gesture="cross"] :is(.wind-arm--right, .wind-arm--left) { opacity: 0; }
+.wind-illustration[data-gesture="cross"] .wind-crossed-arms { opacity: 1; }
+.wind-illustration[data-gesture="walk"] .wind-leg { transform-box: fill-box; transform-origin: center top; animation: wind-stride 360ms ease-in-out infinite alternate; }
+.wind-illustration[data-gesture="walk"] .wind-leg--right { animation-direction: alternate-reverse; }
+.wind-illustration[data-emotion="resting"] { --eye-left-scale: .28; --eye-right-scale: .26; --float-duration: 5.2s; }
+.wind-illustration:is([data-emotion="resting"], [data-emotion="listening"]) .wind-mouth--gentle { opacity: 1; transform: none; }
+.wind-illustration[data-emotion="listening"] { --eye-left-scale: 1.08; --eye-right-scale: 1.03; --brow-left-y: -4px; --brow-right-y: -5px; }
+.wind-illustration[data-gesture="listen"] .wind-body { transform: rotate(2deg) translateY(1px); }
+.wind-illustration[data-gesture="speak"] .wind-mouth:not(.wind-mouth--speech) { opacity: 0; }
+.wind-illustration[data-gesture="speak"] .wind-mouth--speech { opacity: 1; transform: scaleY(calc(.18 + var(--wind-voice, 0) * .98)); transition: none; }
+.wind-illustration[data-gesture="speak"] .wind-pupil { transform: none; animation: none; }
+.wind-illustration[data-gesture="speak"] .wind-body { transform: rotate(calc(var(--wind-voice, 0) * 2deg)); }
+.wind-illustration[data-gesture="speak"] .wind-arm--right { transform: rotate(calc(var(--wind-voice, 0) * -10deg)); animation: none; }
+[data-wind-hidden] :is(.wind-illustration *, .wind-illustration, .task-air, .task-card-wake) { animation-play-state: paused !important; }
+
+@keyframes wind-air-pass {
+  0%, 100% { opacity: 0; transform: translateX(-8px); }
+  41% { opacity: .53; }
+  76% { opacity: .3; transform: translateX(10px); }
+}
+@keyframes wind-wave-hello { 20%, 73% { transform: rotate(-22deg); } 46% { transform: rotate(1deg); } }
+@keyframes wind-stride { from { transform: rotate(-13deg); } to { transform: rotate(12deg) translateY(-3px); } }
 @keyframes wind-lines {
   0%, 55% { opacity: 0; transform: translateX(-4px); }
   66% { opacity: .7; }

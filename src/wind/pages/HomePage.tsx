@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useRef } from "react";
 import { Settings2, Wind } from "lucide-react";
 import { ControlModeSelector } from "../components/ControlModeSelector";
 import { SpeechBubble } from "../components/SpeechBubble";
@@ -6,46 +6,37 @@ import { TransactionList } from "../components/TransactionList";
 import { WindCharacter } from "../components/WindCharacter";
 import { WindLines } from "../components/WindLines";
 import type { Transaction } from "../data/transactions";
-import { getControlMode, windMessages, type ControlMode, type WindPreferences } from "../data/wind";
+import { getControlMode, type ControlMode, type WindPreferences } from "../data/wind";
+import type { WindGesture } from "../data/windReactions";
 import type { ActiveWindReaction } from "../hooks/useWindReactions";
+import { useWindPerformance } from "../hooks/useWindPerformance";
 
-function WindShowcase({ mode, onMode, reaction, initiativeMessages, panelOpen, onChat }: {
+type WindShowcaseProps = {
   mode: ControlMode;
   onMode: (mode: ControlMode) => void;
   reaction?: ActiveWindReaction;
-  initiativeMessages: boolean;
   panelOpen: boolean;
+  conversationOpen: boolean;
+  pageVisible: boolean;
+  motionReduced: boolean;
+  onDismiss: (id: number) => void;
   onChat: () => void;
-}) {
-  const [lineIndex, setLineIndex] = useState(0);
-  const [taps, setTaps] = useState(0);
-  const [interacted, setInteracted] = useState(false);
-  const [initiated, setInitiated] = useState(false);
+  onVoice?: () => void;
+};
+
+function WindShowcase({ mode, onMode, reaction, panelOpen, conversationOpen, pageVisible, motionReduced, onDismiss, onChat, onVoice }: WindShowcaseProps) {
+  const avatar = useRef<SVGSVGElement>(null);
   const tone = getControlMode(mode);
-  const showInitiative = initiativeMessages && initiated && !interacted && !reaction;
-
-  useEffect(() => {
-    if (!initiativeMessages || panelOpen || interacted || initiated || reaction) return;
-    const timer = window.setTimeout(() => setInitiated(true), tone.pause);
-    return () => window.clearTimeout(timer);
-  }, [initiativeMessages, panelOpen, interacted, initiated, reaction?.id, tone.pause]);
-
-  function tap() {
-    setInteracted(true);
-    setTaps((previous) => previous + 1);
-    setLineIndex((previous) => (previous + 1) % tone.lines.length);
-  }
-
-  function choose(nextMode: ControlMode) {
-    setInteracted(true);
-    setLineIndex(0);
-    onMode(nextMode);
-  }
+  const activity = useWindPerformance(avatar, { reduced: motionReduced, visible: pageVisible, engaged: panelOpen, reacting: Boolean(reaction) });
+  const emotion = conversationOpen ? "listening" : reaction?.emotion
+    ?? (activity === "resting" ? "resting" : activity === "look" || activity === "breeze" ? "curious" : "calm");
+  const gesture: WindGesture | undefined = conversationOpen ? "listen" : reaction?.gesture
+    ?? (activity === "wave" ? "wave" : activity === "look" ? "point" : undefined);
 
   return (
     <section className="wind-showcase" aria-labelledby="wind-title" data-control-mode={mode}>
       <div className="wind-identity">
-        <span className="wind-kicker">Нейропомощник</span>
+        <span className="wind-kicker">Финансовый помощник</span>
         <h1 id="wind-title">WIND<span>.</span><WindLines className="wind-title-lines" /></h1>
       </div>
       <div className="wind-stage">
@@ -55,27 +46,21 @@ function WindShowcase({ mode, onMode, reaction, initiativeMessages, panelOpen, o
           <path className="orbit-accent" d="M14 78h35M5 87h25m285 112h38m-31 9h23M306 45h16m-8-8v16" />
           <path d="M106 34v12m-6-6h12m208 132v12m-6-6h12" />
         </svg>
-        <button type="button" className="mascot-button" aria-label="Нажать на WIND" onClick={tap}>
-          <WindCharacter emotion={reaction?.emotion} effect={reaction?.effect} revision={reaction?.id}
-            taps={reaction ? 0 : taps} />
+        <button type="button" className="mascot-button" aria-label="Нажать на WIND" aria-haspopup="dialog" onClick={onChat}>
+          <WindCharacter emotion={emotion} effect={reaction?.effect} revision={reaction?.id} gesture={gesture}
+            activity={activity} artRef={avatar} />
         </button>
       </div>
-      <SpeechBubble message={reaction?.message ?? (showInitiative ? windMessages.initiative : tone.lines[lineIndex])}
-        tone={tone.label} revision={`${mode}:${lineIndex}:${showInitiative}:${reaction?.id ?? 0}`}
-        category={reaction?.category} overBudget={reaction?.overBudget}
-        chatOffered={taps > 0} onTap={tap} onChat={onChat} />
-      <div className="wind-moods"><ControlModeSelector mode={mode} onChoose={choose} /></div>
+      <SpeechBubble message={reaction?.message ?? tone.lines[0]} tone={tone.label} revision={`${mode}:${reaction?.id ?? 0}`}
+        category={reaction?.category} overBudget={reaction?.overBudget} onDismiss={reaction && (() => onDismiss(reaction.id))}
+        onChat={onChat} onVoice={onVoice} />
+      <div className="wind-moods"><ControlModeSelector mode={mode} onChoose={onMode} /></div>
     </section>
   );
 }
 
-export function HomePage({ mode, onMode, preferences, reaction, panelOpen, onChat, onSettings, onTransaction }: {
-  mode: ControlMode;
-  onMode: (mode: ControlMode) => void;
+export function HomePage({ preferences, onSettings, onTransaction, ...showcase }: WindShowcaseProps & {
   preferences: WindPreferences;
-  reaction?: ActiveWindReaction;
-  panelOpen: boolean;
-  onChat: () => void;
   onSettings: () => void;
   onTransaction: (transaction: Transaction) => void;
 }) {
@@ -91,10 +76,7 @@ export function HomePage({ mode, onMode, preferences, reaction, panelOpen, onCha
             </button>
           </div>
         </section>
-      ) : (
-        <WindShowcase mode={mode} onMode={onMode} initiativeMessages={preferences.initiativeMessages} reaction={reaction}
-          panelOpen={panelOpen} onChat={onChat} />
-      )}
+      ) : <WindShowcase {...showcase} />}
       <TransactionList onOpen={onTransaction} />
     </div>
   );

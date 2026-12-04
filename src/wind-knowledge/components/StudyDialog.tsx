@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BookOpen, ChartNoAxesCombined, Search, Wind } from "lucide-react";
 import { DialogSheet } from "../../wind/components/DialogSheet";
 import { WindCharacter } from "../../wind/components/WindCharacter";
+import type { WindChatContext } from "../../wind/behavior/localWind";
 import { getLearningSummary, type LearningProgress } from "../../wind/data/lessons";
 import { conceptById, exerciseById, exercises, exercisesByTopic, levels, readDifficulty, topicNames } from "../catalog";
 import { searchConcepts } from "../search";
@@ -132,10 +133,12 @@ function Situation({ onConcept }: { onConcept: (id: string) => void }) {
   );
 }
 
-export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttempt, onDraft, showWind, motionReduced, onClose, onReturnToCity }: {
+export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttempt, onDraft, showWind, motionReduced, onClose, onReturnToCity, onChat, chatOpen }: {
   entry: StudyEntry; difficulty: Difficulty; onDifficulty: (difficulty: Difficulty) => void; progress: LearningProgress;
   onAttempt: OnAttempt; onDraft: (id: string, value: unknown) => void; showWind: boolean; motionReduced: boolean; onClose: () => void;
   onReturnToCity: (topic: CurriculumTopic, earned: number) => void;
+  onChat: (context: WindChatContext) => void;
+  chatOpen: boolean;
 }) {
   const { training, completed } = progress;
   const initial = entry.exercise ? exerciseById.get(entry.exercise) : undefined;
@@ -200,7 +203,7 @@ export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttem
 
   const tutor = (
     <DialogSheet title={section === "library" ? "Библиотека WIND" : "Обучение с WIND"}
-      label="Локальный учебный режим" onClose={onClose} covered={Boolean(item)}
+      label="Локальный учебный режим" onClose={onClose} covered={Boolean(item) || chatOpen}
       className={`dialog-sheet--knowledge${section === "catalog" ? " dialog-sheet--task-module" : ""}`}>
       <div className="knowledge-stack" ref={content}>
         <nav className="knowledge-modes" aria-label="Форматы обучения">
@@ -288,12 +291,13 @@ export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttem
       {tutor}
       {item && (
         <TaskScreen title={item.title} label={queue.length > 1 ? `Задание ${index + 1} из ${queue.length}` : "Учебное задание"}
-          xp={getLearningSummary(progress).xp} onBack={() => start([])}>
+          xp={getLearningSummary(progress).xp} onBack={() => start([])} covered={chatOpen}>
           {intro && <div className="knowledge-note task-session-intro"><BookOpen size={18} aria-hidden="true" />
             <div><p>{intro.summary}</p><p>{intro.example}</p></div>
           </div>}
           <PracticeExercise key={item.id} exercise={item} initialDraft={progress.drafts[item.id]} onDraft={onDraft} onAttempt={onAttempt}
             showWind={showWind} motionReduced={motionReduced} onNext={next}
+            onChat={() => onChat({ type: "lesson", title: item.title, topic: item.topic })}
             nextLabel={index + 1 < queue.length ? "Следующее задание" : section === "catalog" ? "К списку заданий" : "Завершить тренировку"} />
         </TaskScreen>
       )}

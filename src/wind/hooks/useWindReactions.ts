@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { reactionDuration, reactionFor, windEventKey, type WindEvent, type WindReaction } from "../data/windReactions";
 import type { ControlMode, WindPreferences } from "../data/wind";
 
-type Pending = { id: number; key: string; event: WindEvent };
+type Pending = { id: number; key: string; event: WindEvent; receivedAt: number };
 
 export type ActiveWindReaction = WindReaction & { id: number };
 
 export function useWindReactions(mode: ControlMode, preferences: WindPreferences, visible: boolean) {
   const [pending, setPending] = useState<Pending[]>([]);
   const nextId = useRef(0);
+  const recent = useRef(new Map<string, number>());
 
   const active = pending.reduce<ActiveWindReaction | undefined>((current, entry) => {
     const reaction = reactionFor(entry.event, mode, preferences);
@@ -19,11 +20,22 @@ export function useWindReactions(mode: ControlMode, preferences: WindPreferences
   function enqueue(event: WindEvent) {
     if (!reactionFor(event, mode, preferences)) return;
     const key = windEventKey(event);
+    const now = Date.now();
+    if (now - (recent.current.get(key) ?? -Infinity) < 20_000) return;
+    if (recent.current.size > 80) recent.current.clear();
+    recent.current.set(key, now);
     const id = ++nextId.current;
-    setPending((queue) => queue.some((entry) => entry.key === key) ? queue : [...queue, { id, key, event }]);
+    setPending((queue) => {
+      const current = queue.filter((entry) => now - entry.receivedAt < 120_000 && entry.key !== key);
+      return [...current, { id, key, event, receivedAt: now }].sort((a, b) => (
+        (reactionFor(b.event, mode, preferences)?.priority ?? 0) - (reactionFor(a.event, mode, preferences)?.priority ?? 0)
+      )).slice(0, 8);
+    });
   }
 
   function clearPurchase(id: string) {
+    recent.current.delete(`purchase:${id}:true`);
+    recent.current.delete(`purchase:${id}:false`);
     setPending((queue) => queue.filter(({ event }) => event.type !== "purchase" || event.transaction.id !== id));
   }
 
@@ -44,5 +56,8 @@ export function useWindReactions(mode: ControlMode, preferences: WindPreferences
     return () => window.clearTimeout(timer);
   }, [activeId, visible]);
 
-  return { active: visible ? active : undefined, enqueue, clearPurchase };
+  return {
+    active: visible ? active : undefined, enqueue, clearPurchase,
+    dismiss: (id: number) => setPending((queue) => queue.filter((entry) => entry.id !== id)),
+  };
 }

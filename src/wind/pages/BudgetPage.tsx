@@ -1,12 +1,20 @@
+import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CircleAlert, Headphones, Luggage, Wallet } from "lucide-react";
 import { BudgetChart } from "../components/BudgetChart";
+import { WindCharacter } from "../components/WindCharacter";
 import { budget, goals, overBudgetCategories } from "../data/budget";
 import { formatRubles } from "../data/transactions";
-import { windMessages, type WindPreferences } from "../data/wind";
+import { windMessages, type ControlMode, type WindPreferences } from "../data/wind";
+import { reactionFor } from "../data/windReactions";
 
 const goalIcons = { headphones: Headphones, trip: Luggage };
 
-export function BudgetPage({ preferences }: { preferences: WindPreferences }) {
+export function BudgetPage({ preferences, mode, motionReduced, onGoal }: {
+  preferences: WindPreferences; mode: ControlMode; motionReduced: boolean; onGoal: (goal: typeof goals[number]) => void;
+}) {
+  const [goalId, setGoalId] = useState<string>();
+  const selectedGoal = goals.find(({ id }) => id === goalId);
+  const reaction = selectedGoal && reactionFor({ type: "goal", ...selectedGoal }, mode, preferences);
   const subscriptions = overBudgetCategories.find(({ category }) => category === "subscriptions");
 
   return (
@@ -49,13 +57,23 @@ export function BudgetPage({ preferences }: { preferences: WindPreferences }) {
               const Icon = goalIcons[id];
               return (
                 <li key={id}>
-                  <div className="goal-name"><Icon size={21} aria-hidden="true" /><strong>{name}</strong></div>
+                  {preferences.assistantOff ? <div className="goal-name"><Icon size={21} aria-hidden="true" /><strong>{name}</strong></div>
+                    : <button className="goal-name goal-wind-button" type="button" aria-pressed={goalId === id}
+                      onClick={() => setGoalId(goalId === id ? undefined : id)}><Icon size={21} aria-hidden="true" /><strong>{name}</strong></button>}
                   <progress value={saved} max={target} aria-label={`Накопления на цель «${name}»`} />
                   <span>{formatRubles(saved)} из {formatRubles(target)}</span>
                 </li>
               );
             })}
           </ul>
+          {reaction && selectedGoal && <aside className="wind-context-note wind-goal-note">
+            <WindCharacter key={selectedGoal.id} emotion={reaction.emotion} effect={reaction.effect}
+              gesture={reaction.gesture} activity="engaged" animated={!motionReduced} />
+            <div>
+              <p role="status">{reaction.message}</p>
+              <button type="button" className="knowledge-link-button" onClick={() => onGoal(selectedGoal)}>Обсудить цель с WIND</button>
+            </div>
+          </aside>}
         </section>
       </div>
     </div>
