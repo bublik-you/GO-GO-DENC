@@ -177,7 +177,10 @@ export function TasksPage({ progress, preferences, mode, motionReduced, panelOpe
         <TaskScreen title={building.exercise.title} label="Учебное задание" xp={xp} onBack={closeTask} covered={chatOpen}>
           <PracticeExercise key={building.exercise.id} exercise={building.exercise} showWind={guide} motionReduced={motionReduced}
               initialDraft={progress.drafts[building.exercise.id]} onDraft={onDraft}
-              onChat={() => { if (building.exercise) onChat({ type: "lesson", title: building.exercise.title, topic: building.exercise.topic }); }}
+              onChat={() => {
+                const exercise = building.exercise;
+                if (exercise) onChat({ type: "lesson", title: exercise.title, topic: exercise.topic, conceptId: exercise.concepts[0] });
+              }}
               onAttempt={(exercise, correct) => {
                 const outcome = onAttempt(exercise, correct);
                 const { earned, improved } = outcome;

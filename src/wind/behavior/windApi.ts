@@ -1,6 +1,5 @@
-export type WindApi = { url: string; text: boolean; voice: boolean };
+export type WindApi = { url: string };
 export type WindReply = { text: string; conceptIds: string[]; source?: "ai" | "library" | "local" };
-export type VoiceReply = WindReply & { transcript: string; audio?: string; speakFailed?: boolean };
 
 export class WindServiceError extends Error {}
 
@@ -15,34 +14,31 @@ export async function connectWindApi(signal: AbortSignal): Promise<WindApi | und
   if (url.protocol !== "https:" && !(local && url.protocol === "http:")) return;
   if (url.username || url.password || url.search || url.hash) return;
   const address = url.href.replace(/\/$/, "");
-  const status = await fetch(`${address}/status`, { signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]), credentials: "omit" });
+  const status = await fetch(`${address}/status`, { signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]), credentials: "omit", cache: "no-store" });
   if (!status.ok) return;
   const data = await status.json();
   if (data.text !== true) return;
-  return { url: address, text: true, voice: data.voice === true };
+  return { url: address };
 }
 
-export async function callWind<T>(api: WindApi, path: string, token: string, body: unknown, signal: AbortSignal): Promise<T> {
-  const response = await fetch(`${api.url}${path}`, {
+export async function callWind(api: WindApi, token: string, body: unknown, signal: AbortSignal): Promise<WindReply> {
+  const response = await fetch(`${api.url}/chat`, {
     method: "POST", credentials: "omit", cache: "no-store", redirect: "error",
     headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(body), signal,
   });
   const data = await response.json();
-  if (!response.ok) throw new WindServiceError(data.error ?? "provider_unavailable");
-  return data as T;
+  if (!response.ok) throw new WindServiceError(data?.error ?? "provider_unavailable");
+  if (typeof data?.text !== "string" || !data.text.trim() || data.text.length > 700 || !Array.isArray(data.conceptIds)
+    || data.conceptIds.some((id: unknown) => typeof id !== "string")) throw new WindServiceError("provider_unavailable");
+  return { text: data.text, conceptIds: data.conceptIds, source: data.source };
 }
 
 const messages: Record<string, string> = {
   access_denied: "Код доступа не подошёл. Проверь его и попробуй снова.",
-  session_expired: "Голосовая сессия завершилась. Можно начать новую.",
-  session_limit: "Лимит реплик в этой сессии исчерпан. Можно начать новую или написать WIND.",
   daily_limit: "Дневной лимит ИИ исчерпан. Локальный чат доступен.",
   rate_limit: "Слишком много запросов. Попробуй чуть позже.",
-  busy: "Голосовой сервис занят. Можно попробовать ещё раз или написать WIND.",
-  NotAllowedError: "Доступ к микрофону не разрешён. Можно продолжить в текстовом чате.",
-  NotFoundError: "Микрофон не найден. Можно продолжить в текстовом чате.",
-  unsupported: "Этот браузер не поддерживает голосовой режим. Текстовый чат доступен.",
+  busy: "ИИ-сервис занят. WIND ответит из учебной базы.",
 };
 
 export function windErrorMessage(error: unknown) {

@@ -6,10 +6,11 @@ import { getControlMode, type ControlMode, type WindPreferences } from "./wind";
 
 export type WindEmotion =
   | "calm" | "curious" | "thinking" | "doubtful" | "happy"
-  | "surprised" | "concerned" | "serious" | "angry" | "celebrate" | "resting" | "listening" | "speaking";
+  | "surprised" | "concerned" | "serious" | "angry" | "celebrate" | "resting" | "listening";
 
 export type WindEffect = "sun";
-export type WindGesture = "point" | "cross" | "wave" | "listen" | "speak" | "walk";
+export type WindGesture = "point" | "cross" | "wave" | "listen" | "explain" | "walk";
+export type WindChatPhase = "welcome" | "attentive" | "thinking" | "reply";
 
 export type WindEvent =
   | { type: "purchase"; transaction: Transaction; planned: boolean }
@@ -45,16 +46,21 @@ const topicMessages: Record<CurriculumTopic, string> = {
   security: "Потренируйся узнавать подозрительные сообщения и проверять, кто их отправил.",
 };
 
-const speechEmotions: Partial<Record<WindIntent, WindEmotion>> = {
-  greet: "happy", thanks: "happy", mood: "happy", support: "concerned",
-  finance: "curious", "follow-up": "curious", private: "serious", urgent: "concerned",
+const replyEmotions: Partial<Record<WindIntent, WindEmotion>> = {
+  greet: "happy", thanks: "happy", mood: "happy", farewell: "calm", support: "concerned",
+  finance: "curious", "follow-up": "curious", private: "serious", urgent: "concerned", redirect: "doubtful", practice: "curious",
 };
 
-export function conversationPose(state: "listening" | "thinking" | "speaking" | "idle", intent?: WindIntent):
+export function windReplyEmotion(intent: WindIntent): WindEmotion {
+  return replyEmotions[intent] ?? "calm";
+}
+
+export function conversationPose(phase: WindChatPhase, replyEmotion: WindEmotion):
   { emotion: WindEmotion; gesture?: WindGesture } {
-  if (state === "speaking") return { emotion: (intent && speechEmotions[intent]) || "speaking", gesture: "speak" };
-  if (state === "thinking") return { emotion: "thinking" };
-  return { emotion: "listening", gesture: "listen" };
+  if (phase === "thinking") return { emotion: "thinking" };
+  if (phase === "attentive") return { emotion: "listening", gesture: "listen" };
+  if (phase === "welcome") return { emotion: "happy", gesture: "wave" };
+  return { emotion: replyEmotion, gesture: replyEmotion === "curious" ? "explain" : undefined };
 }
 
 export function lessonPose(correct: boolean | undefined, difficult = false): Pick<WindReaction, "emotion" | "effect" | "gesture"> {

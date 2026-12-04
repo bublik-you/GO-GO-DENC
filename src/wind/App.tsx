@@ -34,7 +34,7 @@ const readBoolean = (value: unknown) => value === true;
 export default function App() {
   const [page, setPage] = useState<AppPage>("home");
   const [panel, setPanel] = useState<Panel>();
-  const [chat, setChat] = useState<{ context?: WindChatContext; voice?: boolean }>();
+  const [chat, setChat] = useState<{ context?: WindChatContext }>();
   const studyRevision = useRef(0);
   const [cityArrival, setCityArrival] = useState<CityArrival>();
   const [mode, setMode] = useLocalStorage("denc.wind.mood", defaultControlMode, readControlMode);
@@ -99,8 +99,8 @@ export default function App() {
     setPanel({ type: "study", entry, revision: ++studyRevision.current });
   };
   const closePanel = () => setPanel(undefined);
-  const openChat = (context?: WindChatContext, voice = false) => {
-    if (!preferences.assistantOff) setChat({ context, voice });
+  const openChat = (context?: WindChatContext) => {
+    if (!preferences.assistantOff) setChat({ context });
   };
 
   function openTransaction(transaction: Transaction) {
@@ -169,9 +169,9 @@ export default function App() {
     <div className="app-shell" data-reduce-motion={reduceMotion || undefined} data-wind-hidden={!pageVisible || undefined}>
       <AppHeader onSettings={openSettings} onChat={page !== "home" && !preferences.assistantOff ? () => openChat() : undefined} />
       <main>
-        {page === "home" && <HomePage mode={mode} onMode={chooseMode} preferences={preferences} reaction={reactions.active}
+        {page === "home" && <HomePage mode={mode} preferences={preferences} reaction={reactions.active}
           panelOpen={Boolean(panel || chat)} conversationOpen={Boolean(chat)} pageVisible={pageVisible} motionReduced={motionReduced}
-          onDismiss={reactions.dismiss} onChat={() => openChat()} onVoice={preferences.voiceEnabled ? () => openChat(undefined, true) : undefined} onSettings={openSettings}
+          onDismiss={reactions.dismiss} onChat={() => openChat()} onSettings={openSettings}
           onTransaction={openTransaction} />}
         {page === "budget" && <BudgetPage mode={mode} preferences={preferences} motionReduced={motionReduced}
           onGoal={(goal) => openChat({ type: "goal", ...goal })} />}
@@ -196,7 +196,8 @@ export default function App() {
           showWind={!preferences.assistantOff} onClose={closePanel} onChat={openChat} chatOpen={Boolean(chat)} />
       )}
       {chat && !preferences.assistantOff && (
-        <WindChat preferences={preferences} mode={mode} context={chat.context} openVoice={chat.voice} onStudy={openStudy} onClose={() => setChat(undefined)} />
+        <WindChat preferences={preferences} mode={mode} context={chat.context} difficulty={difficulty}
+          motionReduced={motionReduced} pageVisible={pageVisible} onStudy={openStudy} onClose={() => setChat(undefined)} />
       )}
     </div>
   );

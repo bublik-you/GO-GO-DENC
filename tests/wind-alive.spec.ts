@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { encodeWindWave } from "../src/wind/voice/pcm.mjs";
 
 const homeWind = (page: Page) => page.locator(".wind-stage .wind-illustration");
 const chat = (page: Page) => page.getByRole("dialog", { name: "Чат с WIND" });
@@ -59,31 +58,36 @@ test("reduced motion and a hidden document suppress cloud travel", async ({ page
   await expect(wind.locator(".wind-lift")).toHaveCSS("animation-play-state", "paused");
 });
 
-test("chat supports a greeting, a sourced follow-up and topic boundaries without a paid service", async ({ page }) => {
-  let microphoneRequests = 0;
-  await page.exposeFunction("windMicRequested", () => { microphoneRequests++; });
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: () => (window as any).windMicRequested() });
-  });
+test("text chat remembers the topic and responds to everyday turns offline", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
-  await page.getByRole("button", { name: "Голосовой чат с WIND" }).click();
-  await expect(chat(page)).toContainText("Голосовой помощник будет доступен после подключения ИИ-сервиса");
-  await expect(chat(page).getByRole("button", { name: "Начать разговор" })).toBeDisabled();
-  expect(microphoneRequests).toBe(0);
-  await chat(page).getByRole("button", { name: "Текст", exact: true }).click();
-  await write(page, "Как дела?");
-  await expect(chat(page).getByRole("log")).toContainText("как у тебя дела");
+  await page.getByRole("button", { name: "Написать WIND", exact: true }).click();
+  const log = chat(page).getByRole("log");
+  const latest = log.locator(".chat-message--wind").last();
+  await write(page, "Привет, как ты?");
+  await expect(latest).toContainText("как у тебя дела");
+  await write(page, "Нормально, спасибо");
+  await expect(latest).toContainText("Хорошо! Что хочешь сегодня разобрать?");
   await write(page, "Реши задачу по физике");
-  await expect(chat(page).getByRole("log")).toContainText("выходит за рамки моих тем");
+  await expect(latest).toContainText(/финансах и экономике|выходит за рамки моих тем|чем я могу помочь/);
   await write(page, "Что такое инфляция?");
-  await expect(chat(page).getByRole("log")).toContainText("Инфляция — рост общего уровня цен");
+  await expect(latest).toContainText("Инфляция — рост общего уровня цен");
+  await expect(chat(page).getByRole("button", { name: "На примере", exact: true })).toBeVisible();
   await write(page, "А можно пример?");
-  await expect(chat(page).getByRole("log")).toContainText("одинаковый набор стоил");
-  await expect(chat(page).getByRole("button", { name: "Разобрать тему" })).toHaveCount(2);
+  await expect(latest).toContainText("одинаковый набор стоил");
+  await chat(page).getByRole("button", { name: "Другой пример", exact: true }).click();
+  await expect(latest).toContainText("с 500 до 550 ₽");
+  await write(page, "А можно попроще?");
+  await expect(latest).toContainText("Инфляция — рост общего уровня цен.");
+  await expect(latest).not.toContainText("темп показывает");
+  await write(page, "Откуда информация?");
+  await expect(latest.getByRole("link", { name: "Как Банк России влияет на инфляцию" })).toBeVisible();
   await write(page, "Мне сегодня грустно");
-  await expect(chat(page).getByRole("log")).toContainText(/день выдался непростым|когда сил мало/);
-  expect(microphoneRequests).toBe(0);
+  await expect(latest).toContainText(/день выдался непростым|когда сил мало/i);
+  await expect(chat(page).locator(".wind-chat-figure .wind-illustration")).toHaveAttribute("data-emotion", "concerned");
+  await write(page, "Мой пароль: abcd56789");
+  await expect(latest).toContainText("не нужны коды, пароли");
+  await expect(log).not.toContainText("abcd56789");
 });
 
 test("purchase and savings shortcuts explain actual demo data in context", async ({ page }) => {
@@ -103,84 +107,101 @@ test("purchase and savings shortcuts explain actual demo data in context", async
   await expect(chat(page).getByRole("log")).toContainText("Для цели «Наушники» отложено");
 });
 
-test("Android-size voice starts on demand, plays amplitude-driven speech, and releases the microphone", async ({ browser }, info) => {
-  const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 390, height: 844 },
-    hasTouch: true, isMobile: true, reducedMotion: "reduce" });
-  try {
-    const page = await context.newPage();
-    const errors: string[] = [];
-    const calls: string[] = [];
-    const samples = Float32Array.from({ length: 16_000 * 3 }, (_, i) => Math.sin(i / 16_000 * 2 * Math.PI * 200) * .19);
-    const audio = Buffer.from(encodeWindWave([samples], 16_000)).toString("base64");
-    await page.route("**/wind-service.json", (route) => route.fulfill({ json: { apiUrl: new URL("wind-fixture", route.request().url()).toString() } }));
-    await page.route("**/wind-fixture/**", async (route) => {
-      const { pathname } = new URL(route.request().url());
-      const path = pathname.split("/wind-fixture").at(-1)!;
-      calls.push(path);
-      if (path === "/status") return route.fulfill({ json: { text: true, voice: true } });
-      if (path === "/voice/start") return route.fulfill({ json: { token: "wind-fixture-ticket", remainingMs: 180_000 } });
-      if (path === "/voice/turn") {
-        const request = route.request();
-        expect(request.headers().authorization).toBe("Bearer wind-fixture-ticket");
-        const data = request.postDataJSON();
-        expect(Buffer.from(data.audio, "base64").readUInt32LE(24)).toBe(16_000);
-        return route.fulfill({ json: { transcript: "Что такое инфляция?", text: "Инфляция — рост общего уровня цен.",
-          conceptIds: ["inflation"], ...(data.speak ? { audio } : {}) } });
-      }
-      if (path === "/voice/end") return route.fulfill({ json: { ended: true } });
-      return route.fulfill({ status: 404 });
-    });
-    await page.addInitScript(() => {
-      const fixture: { requested: number; track?: MediaStreamTrack; sound?: (length: number) => void } = { requested: 0 };
-      Object.assign(window, { windVoiceFixture: fixture });
-      Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: async () => {
-        fixture.requested++;
-        const audio = new AudioContext();
-        const trackSource = audio.createMediaStreamDestination();
-        const tube = audio.createGain();
-        const signal = audio.createOscillator();
-        signal.frequency.value = 230;
-        tube.gain.value = 0;
-        signal.connect(tube).connect(trackSource);
-        signal.start();
-        await audio.resume();
-        fixture.track = trackSource.stream.getAudioTracks()[0];
-        fixture.sound = (length) => {
-          tube.gain.setValueAtTime(.34, audio.currentTime);
-          tube.gain.setValueAtTime(0, audio.currentTime + length);
-        };
-        return trackSource.stream;
-      } });
-    });
-    page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto("./");
-    await page.getByRole("button", { name: "Голосовой чат с WIND" }).tap();
-    await expect.poll(() => page.evaluate(() => (window as any).windVoiceFixture.requested)).toBe(0);
-    await chat(page).getByLabel("Код доступа к сервису").fill("wind-e2e-test-access-code-only");
-    await chat(page).getByRole("button", { name: "Начать разговор" }).tap();
-    const status = chat(page).getByRole("status");
-    await expect(status).toContainText("Слушаю");
-    const mute = chat(page).getByRole("button", { name: "Отключить микрофон" });
-    await mute.tap();
-    await expect(status).toContainText("Микрофон выключен");
-    expect(await page.evaluate(() => (window as any).windVoiceFixture.track.enabled)).toBe(false);
-    await mute.tap();
-    await page.evaluate(() => (window as any).windVoiceFixture.sound(.55));
-    await expect(chat(page).getByRole("log")).toContainText("Инфляция — рост общего уровня цен.");
-    await expect(status).toContainText("Говорю");
-    const figure = chat(page).locator(".wind-chat-figure .wind-illustration");
-    await expect(figure).toHaveAttribute("data-emotion", "curious");
-    await expect.poll(() => figure.evaluate((node: SVGSVGElement) => Number(node.style.getPropertyValue("--wind-voice")))).toBeGreaterThan(.1);
-    await page.evaluate(() => (window as any).windVoiceFixture.sound(.55));
-    await expect(status).toContainText("Слушаю", { timeout: 950 });
-    await expect.poll(() => calls.filter((path) => path === "/voice/turn").length).toBe(2);
-    await chat(page).getByRole("button", { name: "Отключить звуковой ответ" }).tap();
-    await chat(page).getByRole("button", { name: "Завершить разговор" }).tap();
-    await expect.poll(() => page.evaluate(() => (window as any).windVoiceFixture.track.readyState)).toBe("ended");
-    await expect.poll(() => calls.filter((path) => path === "/voice/end").length).toBe(1);
-    await chat(page).getByRole("button", { name: "Текст", exact: true }).click();
-    await write(page, "Спасибо");
-    await expect(chat(page).getByRole("log")).toContainText(/пожалуйста/i);
-    expect(errors).toEqual([]);
-  } finally { await context.close(); }
+test("WIND tracks the pointer, reshapes while reading, and reacts to a reply", async ({ page }, info) => {
+  await page.clock.install();
+  await page.goto("./");
+  await page.getByRole("button", { name: "Написать WIND", exact: true }).click();
+  const dialog = chat(page);
+  const stage = dialog.locator(".wind-chat-top");
+  const figure = stage.locator(".wind-illustration");
+  const contour = figure.locator('[data-wind-contour="body"]');
+  await expect(figure).toHaveAttribute("data-gesture", "wave");
+  await page.clock.runFor(950);
+  const original = await contour.getAttribute("d");
+  const ground = await figure.locator(".wind-rig").getAttribute("transform");
+  const bounds = (await stage.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width * .9, bounds.y + bounds.height / 2);
+  expect(await figure.evaluate((node: SVGSVGElement) => parseFloat(node.style.getPropertyValue("--wind-gaze-x")))).toBeGreaterThan(2);
+  const field = dialog.getByRole("textbox", { name: "Сообщение WIND" });
+  await field.fill("Привет!");
+  await expect(figure).toHaveAttribute("data-emotion", "listening");
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  await field.press("Enter");
+  await expect(figure).toHaveAttribute("data-expression", "thinking");
+  await expect(dialog.getByText("WIND готовит ответ")).toBeVisible();
+  await page.clock.runFor(220);
+  expect(await contour.getAttribute("d")).not.toBe(original);
+  await expect.poll(() => figure.locator(".wind-lid").first().evaluate((node) => Number(getComputedStyle(node).opacity))).toBeGreaterThan(.6);
+  await page.clock.runFor(230);
+  await expect(figure).toHaveAttribute("data-expression", "reply");
+  await expect(figure).toHaveAttribute("data-emotion", "happy");
+  await page.clock.runFor(265);
+  expect(await figure.locator(".wind-rig").getAttribute("transform")).not.toBe(ground);
+  await page.screenshot({ path: info.outputPath("wind-reply.png"), animations: "disabled" });
+  await page.clock.runFor(760);
+  await expect(contour).toHaveAttribute("d", original!);
+});
+
+test("a 390px chat offers three sourced choices and explains the result immediately", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Написать WIND", exact: true }).click();
+  await write(page, "Что такое инфляция?");
+  const dialog = chat(page);
+  await dialog.getByRole("button", { name: "Проверить себя" }).click();
+  const first = dialog.getByRole("group", { name: "Варианты ответа" });
+  await expect(first.getByRole("button")).toHaveCount(3);
+  await expect(first).toContainText("Что обновить в модели?");
+  await first.getByRole("button").nth(0).click();
+  await expect(dialog.getByRole("log")).toContainText("Новые условия меняют будущий план");
+  await expect(first.locator('[data-outcome="incorrect"]')).toHaveCount(1);
+  await expect(first.locator('[data-outcome="correct"]')).toHaveCount(1);
+  await expect(dialog.locator(".wind-chat-figure .wind-illustration")).toHaveAttribute("data-emotion", "thinking");
+  await dialog.getByRole("button", { name: "Ещё вопрос" }).click();
+  const next = dialog.getByRole("group", { name: "Варианты ответа" }).last();
+  await expect(next.getByRole("button")).toHaveCount(3);
+  await expect(next).not.toContainText("Что обновить в модели?");
+  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+});
+
+test("legacy voice metadata has no controls, and the text service needs explicit opt-in", async ({ page }) => {
+  let microphoneRequests = 0;
+  let voiceCalls = 0;
+  const texts: string[] = [];
+  await page.exposeFunction("windMicRequested", () => { microphoneRequests++; });
+  await page.addInitScript(() => {
+    if (navigator.mediaDevices) Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: () => (window as any).windMicRequested() });
+  });
+  await page.route("**/wind-service.json", (route) => route.fulfill({ json: { apiUrl: new URL("wind-fixture", route.request().url()).toString() } }));
+  await page.route("**/wind-fixture/**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/status")) return route.fulfill({ json: { text: true, voice: true } });
+    if (pathname.includes("/voice/")) { voiceCalls++; return route.fulfill({ status: 404 }); }
+    expect(pathname).toMatch(/\/chat$/);
+    expect(route.request().headers().authorization).toBe("Bearer wind-e2e-test-access-code-only");
+    const payload = route.request().postDataJSON();
+    texts.push(payload.text);
+    expect(payload).not.toHaveProperty("context");
+    return route.fulfill({ json: { text: "Условный пример из тестового сервиса.", conceptIds: ["inflation"], source: "ai" } });
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await expect(page.getByRole("button", { name: /голосовой чат/iu })).toHaveCount(0);
+  await page.getByRole("button", { name: "Написать WIND", exact: true }).click();
+  const dialog = chat(page);
+  await expect(dialog.getByRole("button", { name: /^(?:голос|начать разговор)$/iu })).toHaveCount(0);
+  await dialog.getByText("Подключение ИИ", { exact: true }).click();
+  await dialog.getByLabel("Код доступа к сервису").fill("wind-e2e-test-access-code-only");
+  await write(page, "Что такое инфляция?");
+  await expect(dialog.getByRole("log")).toContainText("Инфляция — рост общего уровня цен.");
+  expect(texts).toEqual([]);
+  await dialog.getByLabel("Отправлять новые финансовые вопросы в OpenAI").check();
+  await write(page, "Как работает инфляция?");
+  await expect(dialog.getByRole("log")).toContainText("Условный пример из тестового сервиса.");
+  await write(page, "Можно пример?");
+  await expect(dialog.getByRole("log")).toContainText("одинаковый набор стоил");
+  expect(texts).toEqual(["Как работает инфляция?"]);
+  expect(microphoneRequests).toBe(0);
+  expect(voiceCalls).toBe(0);
 });

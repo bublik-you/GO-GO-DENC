@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
@@ -11,14 +11,9 @@ const byId = new Map(library.map((row) => [row.id, row]));
 const search = createConceptSearch(library);
 const instructions = read("./wind-v3.instructions.md");
 const defaultApi = "https://api.openai.com/v1";
-const sampleRate = 16_000;
-const maxVoiceSeconds = 12;
-const sessionMs = 180_000;
-const maxAudioBytes = 44 + maxVoiceSeconds * sampleRate * 2;
-const voiceBytes = Math.ceil(maxAudioBytes / 3) * 4 + 128;
 const minute = 60_000;
 const deploymentLimit = 200;
-const allowedRoutes = new Set(["/status", "/chat", "/voice/start", "/voice/turn", "/voice/end"]);
+const allowedRoutes = new Set(["/status", "/chat"]);
 const modes = new Set(["supportive", "demanding", "maximum"]);
 const moods = ["answer", "clarify", "redirect"];
 
@@ -88,18 +83,6 @@ async function bodyJson(request, maxBytes) {
   } catch { throw new RequestError(400, "invalid_request"); }
 }
 
-function validatedWave(input) {
-  if (typeof input !== "string" || input.length > voiceBytes || !/^[A-Za-z0-9+/]+={0,2}$/.test(input)) throw new RequestError(400, "invalid_audio");
-  const data = Buffer.from(input, "base64");
-  if (data.length < 44 + sampleRate * .22 * 2 || data.length > maxAudioBytes || (data.length - 44) % 2 !== 0
-      || data.toString("ascii", 0, 4) !== "RIFF" || data.readUInt32LE(4) !== data.length - 8
-      || data.toString("ascii", 8, 16) !== "WAVEfmt " || data.readUInt32LE(16) !== 16
-      || data.readUInt16LE(20) !== 1 || data.readUInt16LE(22) !== 1 || data.readUInt32LE(24) !== sampleRate
-      || data.readUInt32LE(28) !== sampleRate * 2 || data.readUInt16LE(32) !== 2 || data.readUInt16LE(34) !== 16
-      || data.toString("ascii", 36, 40) !== "data" || data.readUInt32LE(40) !== data.length - 44) throw new RequestError(400, "invalid_audio");
-  return data;
-}
-
 function educationalReply(references, mode) {
   const item = references[0];
   return item ? { text: `${item.summary} ${mode === "supportive" ? item.example : item.detail}`, conceptIds: [item.id], source: "library" }
@@ -123,11 +106,9 @@ export function createWindServer({ env = process.env, fetchApi = globalThis.fetc
   const access = env.WIND_ACCESS_CODE?.trim();
   const key = env.OPENAI_API_KEY?.trim();
   const enabled = Boolean(key && access && access.length >= 24 && origins.size);
-  const voice = enabled && env.WIND_VOICE_ENABLED === "true";
   const maximum = Number(env.WIND_DAILY_API_CALLS ?? 80);
   const cap = Number.isSafeInteger(maximum) && maximum > 0 ? Math.min(maximum, deploymentLimit) : 80;
   const consume = createQuota(env.WIND_QUOTA_FILE, cap, now);
-  const sessions = new Map();
   const clients = new Map();
   let activeCalls = 0;
 
@@ -150,14 +131,12 @@ export function createWindServer({ env = process.env, fetchApi = globalThis.fetc
     if (activeCalls >= 4) throw new RequestError(429, "busy");
     consume();
     activeCalls++;
-    const multipart = body instanceof FormData;
     try {
       const response = await fetchApi(`${apiBase}/${path}`, {
-        method: "POST", headers: { Authorization: `Bearer ${key}`, ...(!multipart && { "Content-Type": "application/json" }) },
-        body: multipart ? body : JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(17_000)]),
+        method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(17_000)]),
       });
       if (!response.ok) throw new RequestError(502, "provider_unavailable");
-      if (path === "audio/speech") return Buffer.from(await response.arrayBuffer());
       return await response.json();
     } finally { activeCalls--; }
   }
@@ -221,62 +200,14 @@ export function createWindServer({ env = process.env, fetchApi = globalThis.fetc
         response.end();
         return;
       }
-      if (route === "/status" && request.method === "GET") return json(200, { text: enabled, voice });
+      if (route === "/status" && request.method === "GET") return json(200, { text: enabled });
       if (request.method !== "POST" || route === "/status") throw new RequestError(405, "method_denied");
       rateLimit(remote);
-      if (route === "/chat" || route === "/voice/start") authenticate(request);
-      if (route.startsWith("/voice/") && !voice) throw new RequestError(503, "voice_unavailable");
-      const input = await bodyJson(request, route === "/voice/turn" ? voiceBytes + 1024 : 4096);
-      const time = now();
-      for (const [token, session] of sessions) if (session.until <= time) sessions.delete(token);
-      if (route === "/chat") {
-        if (typeof input.text !== "string" || input.text.trim().length > windTextLimit || !input.text.trim()) throw new RequestError(400, "invalid_text");
-        const turn = Number.isInteger(input.turn) && input.turn >= 0 ? Math.min(20, input.turn) : 0;
-        return json(200, await reply({ ...input, text: cleanWindText(input.text), turn }, abort.signal));
-      }
-      if (route === "/voice/start") {
-        if (sessions.size >= 8) throw new RequestError(429, "busy");
-        const token = randomBytes(24).toString("base64url");
-        sessions.set(token, { until: time + sessionMs, origin, rounds: 0, active: false, contextAllowed: input.contextAllowed === true });
-        return json(201, { token, remainingMs: sessionMs });
-      }
-      const token = request.headers.authorization?.replace(/^Bearer /, "");
-      const session = sessions.get(token);
-      if (!session || session.origin !== origin) throw new RequestError(401, "session_expired");
-      if (route === "/voice/end") {
-        session.cancel?.abort();
-        sessions.delete(token);
-        return json(200, { ended: true });
-      }
-      if (session.rounds >= 10 || session.active) throw new RequestError(429, "session_limit");
-      const audio = validatedWave(input.audio);
-      const speech = new FormData();
-      speech.set("model", env.WIND_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
-      speech.set("language", "ru");
-      speech.set("response_format", "json");
-      speech.set("file", new Blob([audio], { type: "audio/wav" }), "voice.wav");
-      session.rounds++;
-      session.active = true;
-      session.cancel = new AbortController();
-      const signal = AbortSignal.any([abort.signal, session.cancel.signal, AbortSignal.timeout(session.until - time)]);
-      try {
-        const heard = cleanWindText((await provider("audio/transcriptions", speech, signal)).text);
-        if (!heard) return json(200, { transcript: "", text: "Не расслышал. Попробуй сказать ещё раз или напиши.", conceptIds: [] });
-        const result = await reply({ text: heard, mode: input.mode, context: session.concept,
-          contextAllowed: session.contextAllowed, turn: session.rounds }, signal);
-        session.concept = result.conceptIds[0] ?? session.concept;
-        let output;
-        if (input.speak === true && !result.protected) {
-          try {
-            const sound = await provider("audio/speech", { model: env.WIND_SPEECH_MODEL || "gpt-4o-mini-tts",
-              voice: env.WIND_VOICE || "marin", input: result.text.slice(0, 700), response_format: "mp3",
-              instructions: "Speak in Russian, naturally, gently, at a moderate pace, with short pauses." }, signal);
-            if (sound.length < 1_000_000) output = sound.toString("base64");
-          } catch { /* The transcript and text reply are still delivered. */ }
-        }
-        return json(200, { ...result, transcript: result.protected ? "Реплика скрыта" : heard, audio: output,
-          speakFailed: input.speak === true && !result.protected && !output });
-      } finally { session.active = false; session.cancel = undefined; }
+      authenticate(request);
+      const input = await bodyJson(request, 4096);
+      if (typeof input.text !== "string" || input.text.trim().length > windTextLimit || !input.text.trim()) throw new RequestError(400, "invalid_text");
+      const turn = Number.isInteger(input.turn) && input.turn >= 0 ? Math.min(1000, input.turn) : 0;
+      return json(200, await reply({ ...input, text: cleanWindText(input.text), turn }, abort.signal));
     } catch (error) {
       const status = error instanceof RequestError ? error.status : 502;
       json(status, { error: error instanceof RequestError ? error.message : "provider_unavailable" });

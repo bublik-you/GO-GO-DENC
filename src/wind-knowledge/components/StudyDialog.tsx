@@ -297,7 +297,7 @@ export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttem
           </div>}
           <PracticeExercise key={item.id} exercise={item} initialDraft={progress.drafts[item.id]} onDraft={onDraft} onAttempt={onAttempt}
             showWind={showWind} motionReduced={motionReduced} onNext={next}
-            onChat={() => onChat({ type: "lesson", title: item.title, topic: item.topic })}
+            onChat={() => onChat({ type: "lesson", title: item.title, topic: item.topic, conceptId: item.concepts[0] })}
             nextLabel={index + 1 < queue.length ? "Следующее задание" : section === "catalog" ? "К списку заданий" : "Завершить тренировку"} />
         </TaskScreen>
       )}

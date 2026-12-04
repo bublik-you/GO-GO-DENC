@@ -29,7 +29,10 @@ test("WIND explains from local references, handles unknown questions and keeps d
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
-  await page.getByRole("button", { name: "Требовательный", exact: true }).click();
+  await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Настройки", exact: true });
+  await settings.getByRole("button", { name: "Требовательный", exact: true }).click();
+  await settings.getByRole("button", { name: "Закрыть" }).click();
   const dialog = await startStudy(page);
   await page.context().setOffline(true);
   await dialog.getByLabel("Сложность обучения").selectOption("5");
@@ -60,7 +63,7 @@ test("WIND explains from local references, handles unknown questions and keeps d
   expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.context().setOffline(false);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Требовательный", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".wind-showcase")).toHaveAttribute("data-control-mode", "demanding");
   await startStudy(page);
   await expect(dialog.getByLabel("Сложность обучения")).toHaveValue("5");
 });
