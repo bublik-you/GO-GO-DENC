@@ -2,21 +2,21 @@ import { formatRubles, transactions } from "./transactions";
 
 export const controlModes = [
   {
-    id: "supportive", emoji: "🙂", label: "Поддерживающий", color: "#79a935",
+    id: "supportive", label: "Поддерживающий", color: "#79a935",
     description: "Мягкие вопросы и спокойные подсказки.",
     preview: "Эту покупку мы не планировали. Хочешь посмотреть, как она повлияла на бюджет?",
     face: "surprised", pause: 18_000,
     lines: ["Посмотрим, куда сегодня ушли деньги?", "Есть покупка, которая тебя удивила? Давай посмотрим."],
   },
   {
-    id: "demanding", emoji: "🤔", label: "Требовательный", color: "#dfa829",
+    id: "demanding", label: "Требовательный", color: "#dfa829",
     description: "Сверка с лимитом и конкретные предложения.",
     preview: "Покупка вне плана. Проверим, сколько осталось в этой категории?",
     face: "serious", pause: 15_000,
     lines: ["Давай сверим покупки с твоим планом.", "С какой категории начнём сверку?"],
   },
   {
-    id: "maximum", emoji: "🧐", label: "Максимальный контроль", color: "#db7058",
+    id: "maximum", label: "Максимальный контроль", color: "#db7058",
     description: "Подробный разбор отклонений и план корректировки.",
     preview: "Мы вышли за запланированный бюджет. Предлагаю пересмотреть оставшиеся расходы.",
     face: "angry", pause: 12_000,
@@ -45,7 +45,6 @@ export const defaultPreferences = {
   learningReminders: true,
   dailyReports: true,
   initiativeMessages: true,
-  voiceEnabled: true,
   assistantOff: false,
 };
 
@@ -64,7 +63,6 @@ export const windSettings: {
   { id: "learningReminders", label: "Напоминать об обучении", description: "Показывать подсказки в финансовом городе." },
   { id: "dailyReports", label: "Показывать ежедневные отчёты", description: "Давать сводку за сегодня в чате." },
   { id: "initiativeMessages", label: "Отправлять инициативные сообщения", description: "Иногда начинать разговор на главном экране." },
-  { id: "voiceEnabled", label: "Разрешить голосовой режим", description: "Микрофон включается только после начала разговора." },
 ];
 
 export function readWindPreferences(value: unknown): WindPreferences {
@@ -87,7 +85,7 @@ export const windMessages = {
   initiative: "Я рядом, если захочешь сверить покупку с планом.",
   budgetAlert: (amount: number) => `Подписки на ${formatRubles(amount)} выше плана на месяц.`,
   learningFirst: "В магазине привычек есть короткая задача на остаток бюджета.",
-  chatWelcome: "Привет! Что разберём?",
+  chatWelcome: "Привет! Я WIND. Что разберём — траты, цель или вопрос из урока?",
   dailyPrompt: "Что было сегодня?",
   dailyReport: `В демо-истории за сегодня ${today.length === 3 ? "три покупки" : `покупок ${today.length}`} на ${formatRubles(spentToday)}.${largest ? ` Самая крупная — ${largest.name.toLocaleLowerCase("ru")}.` : ""}`,
   taskPrompt: "Какое задание пройти?",

@@ -44,7 +44,7 @@ export function SettingsPanel({ preferences, reduceMotion, mode, onMode, onPrefe
       </section>
       <section className="settings-group">
         <h3><Wind size={20} aria-hidden="true" /> Режим контроля расходов</h3>
-        <ControlModeSelector mode={mode} onChoose={onMode} detailed />
+        <ControlModeSelector mode={mode} onChoose={onMode} />
       </section>
       <section className="settings-group">
         <h3><Wind size={20} aria-hidden="true" /> Настройки WIND</h3>

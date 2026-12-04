@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import gsap from "gsap";
-import { idlePauses, nextWindMove, windActivity, windContour, type WindMove } from "../behavior/windBehavior.mjs";
+import { idlePauses, nextWindMove, windActivity, type WindMove } from "../behavior/windBehavior.mjs";
+import { resetWindGaze, restingWindPose as home, windRig } from "./windRig";
 
 export function usePageVisibility() {
   const [visible, setVisible] = useState(!document.hidden);
@@ -12,7 +13,6 @@ export function usePageVisibility() {
   return visible;
 }
 
-const home = { x: 0, y: 0, roll: 0, sx: 1, sy: 1, tuck: 0, shape: 0 };
 const flight = { cloud: { x: 26, y: -27, roll: -4 }, travel: { x: 52, y: -29, roll: 5 },
   breeze: { x: -43, y: -21, roll: -6 }, whirl: { x: 24, y: -29, roll: 15 } };
 
@@ -39,23 +39,11 @@ export function useWindPerformance(art: RefObject<SVGSVGElement | null>, {
 
   useLayoutEffect(() => {
     const el = art.current;
-    const rig = el?.querySelector(".wind-rig");
-    if (!el || !rig) return;
-    const paths = el.querySelectorAll("[data-wind-contour]");
+    if (!el) return;
+    const draw = windRig(el);
     const pose = motion.current;
-    let drawn = -1;
-
-    function render() {
-      const { x, y, roll, sx, sy, tuck, shape } = pose;
-      rig!.setAttribute("transform", `translate(${x} ${y}) translate(175 160) rotate(${roll}) scale(${sx} ${sy}) translate(-175 -160)`);
-      if (shape !== drawn) {
-        const path = windContour(shape);
-        for (const element of paths) element.setAttribute("d", path);
-        drawn = shape;
-      }
-      el!.style.setProperty("--wind-tuck", tuck.toFixed(3));
-      el!.dataset.form = shape > .985 ? "cloud" : shape > .008 ? "transforming" : "character";
-    }
+    const render = () => draw(pose);
+    if (activity !== "idle" || reduced || !visible) resetWindGaze(el);
 
     if (reduced || !visible) {
       Object.assign(pose, home);
@@ -73,8 +61,9 @@ export function useWindPerformance(art: RefObject<SVGSVGElement | null>, {
         .to(pose, { ...home, y: 2, sy: .98, duration: .78 })
         .to(pose, { ...home, duration: .17 });
     } else if (activity === "resting" || activity === "look" || activity === "wave") {
-      timeline.to(pose, { y: activity === "resting" ? 5 : -3, roll: activity === "look" ? 4 : -2,
-        sy: activity === "resting" ? .965 : 1, duration: .55 }).to(pose, { ...home, duration: .5, delay: .65 });
+      timeline.to(pose, { y: activity === "resting" ? 6 : -4, roll: activity === "look" ? 6 : -3,
+        crest: activity === "resting" ? -8 : 9, sy: activity === "resting" ? .94 : 1.02, duration: .55 })
+        .to(pose, { ...home, duration: .5, delay: .65 });
     } else {
       timeline.to(pose, { ...home, duration: .28, ease: "power2.out" });
     }

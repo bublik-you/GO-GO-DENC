@@ -9,6 +9,14 @@ const viewports = [
 ];
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Основная навигация" });
+const settings = (page: Page) => page.getByRole("dialog", { name: "Настройки", exact: true });
+async function chooseMode(page: Page, name: string) {
+  await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  const choice = settings(page).getByRole("button", { name, exact: true });
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
+  await settings(page).getByRole("button", { name: "Закрыть" }).click();
+}
 const visit = async (page: Page, section: string) => {
   const item = nav(page).getByRole("button", { name: section, exact: true });
   await item.click();
@@ -28,12 +36,13 @@ for (const viewport of viewports) {
     const dock = await nav(page).boundingBox();
     const operations = await page.getByRole("region", { name: "Операции по карте" }).boundingBox();
     const mascot = await page.getByRole("button", { name: "Нажать на WIND" }).boundingBox();
-    const modes = await page.getByRole("group", { name: "Режим контроля расходов" }).boundingBox();
+    const speech = await page.locator(".wind-speech").boundingBox();
     const modeName = await page.locator(".speech-tone").boundingBox();
     const write = await page.getByRole("button", { name: "Написать WIND" }).boundingBox();
     expect(operations!.y + operations!.height).toBeLessThanOrEqual(dock!.y);
-    expect(mascot!.y + mascot!.height).toBeLessThanOrEqual(modes!.y);
+    expect(mascot!.y + mascot!.height <= speech!.y + 1 || mascot!.x + mascot!.width <= speech!.x + 1).toBe(true);
     expect(modeName!.y + modeName!.height).toBeLessThanOrEqual(write!.y);
+    await expect(page.getByRole("group", { name: "Режим контроля расходов" })).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath("home.png"), animations: "disabled" });
 
     const history = page.getByRole("region", { name: "История операций" });
@@ -58,7 +67,7 @@ for (const viewport of viewports) {
   });
 }
 
-test("both mode selectors share one persistent preference and chat still works", async ({ page }) => {
+test("the three modes in settings persist and still control WIND's tone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
@@ -69,21 +78,19 @@ test("both mode selectors share one persistent preference and chat still works",
   ];
 
   for (const [label, mode, message] of modes) {
-    const button = page.getByRole("button", { name: label, exact: true });
-    await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await chooseMode(page, label);
     await expect(page.locator(".wind-showcase")).toHaveAttribute("data-control-mode", mode);
     await expect(page.locator(".wind-stage .wind-illustration")).toHaveAttribute("data-emotion", "calm");
     await expect(page.getByText(message, { exact: true })).toBeVisible();
   }
   await page.getByRole("button", { name: "Настройки", exact: true }).click();
-  const settings = page.getByRole("dialog", { name: "Настройки", exact: true });
-  await expect(settings.getByRole("button", { name: "Максимальный контроль" })).toHaveAttribute("aria-pressed", "true");
-  await settings.getByRole("button", { name: "Требовательный" }).click();
-  await expect(settings.getByText(/Покупка вне плана\. Проверим/)).toBeVisible();
-  await settings.getByRole("button", { name: "Закрыть" }).click();
-  await expect(page.getByRole("button", { name: "Требовательный" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Максимальный контроль" }).click();
+  const dialog = settings(page);
+  await expect(dialog.getByRole("button", { name: "Максимальный контроль" })).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "Требовательный" }).click();
+  await expect(dialog.getByText(/Покупка вне плана\. Проверим/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Закрыть" }).click();
+  await expect(page.locator(".wind-showcase")).toHaveAttribute("data-control-mode", "demanding");
+  await chooseMode(page, "Максимальный контроль");
   await expect(page.locator(".wind-lift")).toHaveCSS("animation-name", "none");
   const openChat = page.getByRole("button", { name: "Нажать на WIND" });
   await openChat.click();
@@ -104,7 +111,7 @@ test("both mode selectors share one persistent preference and chat still works",
   await spontaneous.click();
   await expect(transaction.getByText(/Покупка вне плана\. Осталось 580/)).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Максимальный контроль" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".wind-showcase")).toHaveAttribute("data-control-mode", "maximum");
   await market.click();
   await expect(spontaneous).toHaveAttribute("aria-pressed", "true");
 });
@@ -121,7 +128,7 @@ test("the purchase context selects each mode's temporary emotion and respects a 
     ["Требовательный", "thinking"],
     ["Максимальный контроль", "serious"],
   ]) {
-    await page.getByRole("button", { name: label, exact: true }).click();
+    await chooseMode(page, label);
     await market.click();
     await details.getByRole("button", { name: "Не хочу отвечать" }).click();
     await details.getByRole("button", { name: "Нет, купил спонтанно" }).click();
@@ -170,8 +177,8 @@ test("WIND settings persist and suppress each feature", async ({ page }) => {
     "Напоминать об обучении",
     "Показывать ежедневные отчёты",
     "Отправлять инициативные сообщения",
-    "Разрешить голосовой режим",
   ];
+  await expect(dialog.getByRole("switch", { name: /голосовой режим/ })).toHaveCount(0);
   for (const name of switches) await dialog.getByRole("switch", { name }).press("Space");
   await dialog.getByRole("switch", { name: "Уменьшить анимацию" }).press("Space");
   await page.reload();
@@ -197,10 +204,10 @@ test("WIND settings persist and suppress each feature", async ({ page }) => {
   const chat = page.getByRole("dialog", { name: "Чат с WIND" });
   await expect(chat.getByRole("button", { name: "Голос", exact: true })).toHaveCount(0);
   await expect(chat.getByRole("button", { name: "Что было сегодня?" })).toHaveCount(0);
-  await expect(chat.getByRole("button", { name: "Какое задание пройти?" })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Быстрая разминка" })).toHaveCount(0);
   await chat.getByRole("textbox", { name: "Сообщение WIND" }).fill("Что было сегодня?");
   await chat.getByRole("button", { name: "Отправить сообщение" }).click();
-  await expect(chat.getByRole("log")).not.toContainText("три покупки");
+  await expect(chat.getByRole("log")).toContainText("Ежедневные сводки выключены");
   await chat.getByRole("button", { name: "Закрыть" }).click();
   await visit(page, "Бюджет");
   await expect(page.getByLabel("Предупреждение WIND о бюджете")).toHaveCount(0);

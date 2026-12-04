@@ -5,4 +5,4 @@ export function nextWindMove(previous?: WindMove, random?: () => number): WindMo
 export function windActivity(input: { enabled: boolean; visible: boolean; reduced: boolean; engaged: boolean;
   reacting: boolean; ambient: WindMove | "idle" }): WindActivity;
 export const windSilhouette: string;
-export function windContour(amount: number): string;
+export function windContour(amount: number, crest?: number): string;

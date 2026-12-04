@@ -18,15 +18,25 @@ export function windActivity({ enabled, visible, reduced, engaged, reacting, amb
 const outline = "M78 160C57 157 33 146 17 129C35 133 59 129 77 121C62 116 49 105 42 90C57 98 75 99 91 86C111 67 133 57 156 60C167 39 194 31 215 36C203 45 198 57 199 66C225 57 251 69 262 90C270 105 268 113 283 121C300 130 308 147 304 165C299 189 280 202 250 201C229 214 187 219 156 207C119 217 84 205 77 184C74 175 74 167 78 160Z";
 const rounded = "M68 165C49 165 27 151 24 134C34 126 52 132 64 120C53 113 49 101 53 89C60 83 75 97 91 85C106 70 126 65 152 67C162 50 185 47 205 52C204 57 198 63 200 68C226 57 250 67 263 87C271 98 272 109 286 116C308 125 320 144 313 162C308 183 286 198 251 197C229 211 189 214 156 204C125 213 85 202 73 183C69 176 66 170 68 165Z";
 const coordinates = /\d+(?:\.\d+)?/g;
+const startingPoints = outline.match(coordinates).map(Number);
 const targets = rounded.match(coordinates).map(Number);
+const crestWeights = startingPoints.map((_, i) => {
+  const index = i - i % 2;
+  const nearTip = Math.max(0, 1 - Math.abs(startingPoints[index] - 204) / 57);
+  const nearTop = Math.max(0, 1 - (startingPoints[index + 1] - 31) / 51);
+  return nearTip * nearTop * (i % 2 === 0 ? .43 : -1);
+});
 
 export const windSilhouette = outline;
 
-export function windContour(amount) {
+export function windContour(amount, crest = 0) {
   let index = 0;
   const t = Math.max(0, Math.min(1, amount));
+  const lift = Math.max(-18, Math.min(18, crest));
   return outline.replace(coordinates, (value) => {
     const start = Number(value);
-    return String(Math.round((start + (targets[index++] - start) * t) * 100) / 100);
+    const point = start + (targets[index] - start) * t + lift * crestWeights[index];
+    index++;
+    return String(Math.round(point * 100) / 100);
   });
 }

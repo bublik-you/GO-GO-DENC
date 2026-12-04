@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { windSilhouette } from "../behavior/windBehavior.mjs";
-import type { WindEffect, WindEmotion, WindGesture } from "../data/windReactions";
+import type { WindChatPhase, WindEffect, WindEmotion, WindGesture } from "../data/windReactions";
 
 const leftShoe = "M132 235C132 228 140 225 148 230L157 234C169 236 172 241 169 250C166 259 143 258 129 257C119 257 116 250 121 244C123 241 128 239 132 235Z";
 const rightShoe = "M216 238C214 230 223 225 230 230L239 235C251 236 263 240 264 248C264 257 248 259 232 256C218 254 210 249 216 238Z";
@@ -19,6 +19,7 @@ function Eye({ side }: { side: "left" | "right" }) {
             <circle cx="6.5" cy="-1.5" r="2.7" fill="#fff" />
           </g>
         </g>
+        <path className="wind-lid" d="M-13 1Q0 13 13 1" />
       </g>
     </g>
   );
@@ -34,17 +35,18 @@ function Sunshine() {
   );
 }
 
-export function WindCharacter({ emotion = "calm", effect, revision, animated = true, gesture, activity, artRef }: {
+export function WindCharacter({ emotion = "calm", effect, revision, animated = true, gesture, activity, expression, artRef }: {
   emotion?: WindEmotion;
   effect?: WindEffect;
   revision?: number;
   gesture?: WindGesture;
   activity?: string;
+  expression?: WindChatPhase;
   artRef?: Ref<SVGSVGElement>;
   animated?: boolean;
 }) {
   return (
-    <svg ref={artRef} className="wind-illustration" viewBox="0 0 350 278" data-emotion={emotion} data-gesture={gesture} data-activity={activity}
+    <svg ref={artRef} className="wind-illustration" viewBox="0 0 350 278" data-emotion={emotion} data-gesture={gesture} data-activity={activity} data-expression={expression}
       data-static={!animated || undefined} aria-hidden="true" focusable="false">
       <ellipse className="wind-ground" cx="187" cy="264" rx="103" ry="9" fill="#10110e" opacity=".45" />
       <g className="wind-air" fill="none" strokeLinecap="round">
@@ -118,10 +120,6 @@ export function WindCharacter({ emotion = "calm", effect, revision, animated = t
               <path d="M195 147l4 7" fill="none" stroke="#111" strokeWidth="3" />
             </g>
             <ellipse className="wind-mouth wind-mouth--surprised" cx="184" cy="157" rx="8" ry="10" fill="#111" />
-            <g className="wind-mouth wind-mouth--speech">
-              <ellipse cx="184" cy="156" rx="14" ry="10" fill="#111" />
-              <path d="M176 159q8-3 16 0q-8 7-16 0" fill="#e5fa8c" />
-            </g>
             <g className="wind-crossed-arms" fill="none" strokeLinecap="round">
               <path d="M119 176q25 28 86 11m57-10q-24 26-83 10" stroke="#111" strokeWidth="11" />
               <path d="M126 178q27 22 79 9m49-9q-24 20-68 9" stroke="#f4f4ef" strokeWidth="4" />

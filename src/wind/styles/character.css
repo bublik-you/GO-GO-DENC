@@ -14,6 +14,7 @@
   --eye-left-tilt: -7deg;
   --eye-right-tilt: 5deg;
   --pupil-x: 0px;
+  --pupil-y: 0px;
   display: block;
   inline-size: 100%;
   overflow: visible;
@@ -36,11 +37,12 @@
 .wind-eye, .wind-brow, .wind-pupil { transition: transform var(--motion-standard) var(--ease-out); }
 .wind-eye--left { transform: translateY(var(--eye-left-y)) rotate(var(--eye-left-tilt)) scaleY(var(--eye-left-scale)); }
 .wind-eye--right { transform: translateY(var(--eye-right-y)) rotate(var(--eye-right-tilt)) scaleY(var(--eye-right-scale)); }
-.wind-pupil { transform: translateX(var(--pupil-x)); }
+.wind-pupil { transform: translate(calc(var(--pupil-x) + var(--wind-gaze-x, 0px)), calc(var(--pupil-y) + var(--wind-gaze-y, 0px))); }
 .wind-brow { fill: none; stroke: var(--ink); stroke-width: 4.6; }
 .wind-brow--left { transform: translateY(var(--brow-left-y)) rotate(var(--brow-left-tilt)); }
 .wind-brow--right { transform: translateY(var(--brow-right-y)) rotate(var(--brow-right-tilt)); }
 .wind-blink { animation: wind-blink 5.9s linear infinite; }
+.wind-lid { fill: none; stroke: var(--ink); stroke-width: 4.5; opacity: 0; transition: opacity 180ms ease; }
 .wind-mouth { opacity: 0; transform: translateY(2px); transition: opacity var(--motion-quick), transform var(--motion-standard); }
 
 .wind-illustration:is([data-emotion="surprised"], [data-emotion="curious"]) {
@@ -64,7 +66,7 @@
   --brow-left-y: -3px; --brow-right-y: -5px; --eye-left-scale: .82; --eye-right-scale: .84; --arm-wave: -15deg;
 }
 .wind-illustration[data-emotion="celebrate"] .wind-body { animation: wind-cheer 850ms var(--ease-out) both; }
-.wind-illustration[data-emotion="happy"]:not([data-gesture="speak"]) .wind-body { animation: wind-cheer 640ms var(--ease-out) both; }
+.wind-illustration[data-emotion="happy"] .wind-body { animation: wind-cheer 640ms var(--ease-out) both; }
 .wind-illustration[data-emotion="angry"] .wind-arm { opacity: 0; }
 .wind-illustration[data-emotion="angry"] .wind-crossed-arms { opacity: 1; }
 .wind-illustration:is([data-emotion="thinking"], [data-emotion="curious"]) .wind-pupil { animation: wind-look 3.4s ease-in-out infinite; }
@@ -142,15 +144,20 @@
 .wind-illustration[data-gesture="cross"] .wind-crossed-arms { opacity: 1; }
 .wind-illustration[data-gesture="walk"] .wind-leg { transform-box: fill-box; transform-origin: center top; animation: wind-stride 360ms ease-in-out infinite alternate; }
 .wind-illustration[data-gesture="walk"] .wind-leg--right { animation-direction: alternate-reverse; }
-.wind-illustration[data-emotion="resting"] { --eye-left-scale: .28; --eye-right-scale: .26; --float-duration: 5.2s; }
+.wind-illustration[data-emotion="resting"] { --brow-left-y: 7px; --brow-right-y: 6px; --float-duration: 5.2s; }
 .wind-illustration:is([data-emotion="resting"], [data-emotion="listening"]) .wind-mouth--gentle { opacity: 1; transform: none; }
+.wind-illustration:is([data-emotion="resting"], [data-expression="thinking"]) .wind-blink { opacity: 0; animation: none; }
+.wind-illustration:is([data-emotion="resting"], [data-expression="thinking"]) .wind-lid { opacity: 1; }
 .wind-illustration[data-emotion="listening"] { --eye-left-scale: 1.08; --eye-right-scale: 1.03; --brow-left-y: -4px; --brow-right-y: -5px; }
 .wind-illustration[data-gesture="listen"] .wind-body { transform: rotate(2deg) translateY(1px); }
-.wind-illustration[data-gesture="speak"] .wind-mouth:not(.wind-mouth--speech) { opacity: 0; }
-.wind-illustration[data-gesture="speak"] .wind-mouth--speech { opacity: 1; transform: scaleY(calc(.18 + var(--wind-voice, 0) * .98)); transition: none; }
-.wind-illustration[data-gesture="speak"] .wind-pupil { transform: none; animation: none; }
-.wind-illustration[data-gesture="speak"] .wind-body { transform: rotate(calc(var(--wind-voice, 0) * 2deg)); }
-.wind-illustration[data-gesture="speak"] .wind-arm--right { transform: rotate(calc(var(--wind-voice, 0) * -10deg)); animation: none; }
+.wind-illustration[data-activity="reacting"][data-emotion="surprised"] .wind-body { animation: wind-startle 620ms var(--ease-out) both; }
+.wind-illustration[data-expression] .wind-body { animation: none; }
+.wind-illustration[data-expression] .wind-pupil { animation: none; }
+.wind-illustration[data-expression="attentive"] { --pupil-y: 4px; --brow-right-y: -9px; }
+.wind-illustration[data-expression="thinking"] .wind-arm--left { animation: none; transform: rotate(13deg) translate(2px, -1px); }
+.wind-illustration[data-gesture="explain"] .wind-arm--right { animation: wind-present 820ms var(--ease-out) both; }
+.wind-illustration:is([data-expression="reply"], [data-expression="welcome"]) .wind-lift { animation: wind-float 5.8s .95s ease-in-out infinite; }
+.wind-illustration[data-static] :is(.wind-lift, .wind-arm, .wind-eye, .wind-body, .wind-pupil) { animation: none; transition: none; }
 [data-wind-hidden] :is(.wind-illustration *, .wind-illustration, .task-air, .task-card-wake) { animation-play-state: paused !important; }
 
 @keyframes wind-air-pass {
@@ -159,6 +166,16 @@
   76% { opacity: .3; transform: translateX(10px); }
 }
 @keyframes wind-wave-hello { 20%, 73% { transform: rotate(-22deg); } 46% { transform: rotate(1deg); } }
+@keyframes wind-startle {
+  0%, 100% { transform: none; }
+  28% { transform: translateY(-9px) rotate(4deg) scale(.96, 1.04); }
+  63% { transform: translateY(2px) rotate(-1deg) scale(1.025, .98); }
+}
+@keyframes wind-present {
+  0%, 100% { transform: none; }
+  32% { transform: rotate(-24deg); }
+  60% { transform: rotate(-14deg); }
+}
 @keyframes wind-stride { from { transform: rotate(-13deg); } to { transform: rotate(12deg) translateY(-3px); } }
 @keyframes wind-lines {
   0%, 55% { opacity: 0; transform: translateX(-4px); }

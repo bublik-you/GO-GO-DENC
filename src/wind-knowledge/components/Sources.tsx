@@ -25,9 +25,9 @@ export function SourceList({ ids }: { ids: readonly string[] }) {
   );
 }
 
-export function Sources({ ids }: { ids: readonly string[] }) {
+export function Sources({ ids, initialOpen }: { ids: readonly string[]; initialOpen?: boolean }) {
   return (
-    <details className="knowledge-sources">
+    <details className="knowledge-sources" open={initialOpen}>
       <summary><BookOpen size={17} aria-hidden="true" /> Откуда эта информация?</summary>
       <p>Пояснения написаны своими словами. Числа и ситуации в заданиях учебные.</p>
       <SourceList ids={ids} />

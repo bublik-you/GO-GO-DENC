@@ -1,6 +1,5 @@
 import { useRef } from "react";
 import { Settings2, Wind } from "lucide-react";
-import { ControlModeSelector } from "../components/ControlModeSelector";
 import { SpeechBubble } from "../components/SpeechBubble";
 import { TransactionList } from "../components/TransactionList";
 import { WindCharacter } from "../components/WindCharacter";
@@ -10,10 +9,10 @@ import { getControlMode, type ControlMode, type WindPreferences } from "../data/
 import type { WindGesture } from "../data/windReactions";
 import type { ActiveWindReaction } from "../hooks/useWindReactions";
 import { useWindPerformance } from "../hooks/useWindPerformance";
+import { followWindPointer, resetWindGaze } from "../hooks/windRig";
 
 type WindShowcaseProps = {
   mode: ControlMode;
-  onMode: (mode: ControlMode) => void;
   reaction?: ActiveWindReaction;
   panelOpen: boolean;
   conversationOpen: boolean;
@@ -21,10 +20,9 @@ type WindShowcaseProps = {
   motionReduced: boolean;
   onDismiss: (id: number) => void;
   onChat: () => void;
-  onVoice?: () => void;
 };
 
-function WindShowcase({ mode, onMode, reaction, panelOpen, conversationOpen, pageVisible, motionReduced, onDismiss, onChat, onVoice }: WindShowcaseProps) {
+function WindShowcase({ mode, reaction, panelOpen, conversationOpen, pageVisible, motionReduced, onDismiss, onChat }: WindShowcaseProps) {
   const avatar = useRef<SVGSVGElement>(null);
   const tone = getControlMode(mode);
   const activity = useWindPerformance(avatar, { reduced: motionReduced, visible: pageVisible, engaged: panelOpen, reacting: Boolean(reaction) });
@@ -46,15 +44,16 @@ function WindShowcase({ mode, onMode, reaction, panelOpen, conversationOpen, pag
           <path className="orbit-accent" d="M14 78h35M5 87h25m285 112h38m-31 9h23M306 45h16m-8-8v16" />
           <path d="M106 34v12m-6-6h12m208 132v12m-6-6h12" />
         </svg>
-        <button type="button" className="mascot-button" aria-label="Нажать на WIND" aria-haspopup="dialog" onClick={onChat}>
+        <button type="button" className="mascot-button" aria-label="Нажать на WIND" aria-haspopup="dialog" onClick={onChat}
+          onPointerMove={(event) => { if (!motionReduced && activity === "idle") followWindPointer(avatar.current, event); }}
+          onPointerLeave={() => resetWindGaze(avatar.current)} onBlur={() => resetWindGaze(avatar.current)}>
           <WindCharacter emotion={emotion} effect={reaction?.effect} revision={reaction?.id} gesture={gesture}
             activity={activity} artRef={avatar} />
         </button>
       </div>
       <SpeechBubble message={reaction?.message ?? tone.lines[0]} tone={tone.label} revision={`${mode}:${reaction?.id ?? 0}`}
         category={reaction?.category} overBudget={reaction?.overBudget} onDismiss={reaction && (() => onDismiss(reaction.id))}
-        onChat={onChat} onVoice={onVoice} />
-      <div className="wind-moods"><ControlModeSelector mode={mode} onChoose={onMode} /></div>
+        onChat={onChat} />
     </section>
   );
 }

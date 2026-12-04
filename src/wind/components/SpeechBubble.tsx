@@ -1,9 +1,9 @@
-import { MessageCircle, Mic, X } from "lucide-react";
+import { MessageCircle, X } from "lucide-react";
 import { transactionCategories, type ExpenseCategory } from "../data/transactions";
 
-export function SpeechBubble({ message, tone, revision, category, overBudget, onDismiss, onVoice, onChat }: {
+export function SpeechBubble({ message, tone, revision, category, overBudget, onDismiss, onChat }: {
   message: string; tone: string; revision: string; category?: ExpenseCategory; overBudget?: boolean;
-  onDismiss?: () => void; onVoice?: () => void; onChat: () => void;
+  onDismiss?: () => void; onChat: () => void;
 }) {
   return (
     <div className="wind-speech">
@@ -19,9 +19,6 @@ export function SpeechBubble({ message, tone, revision, category, overBudget, on
         <button className="speech-action" type="button" onClick={onChat} aria-haspopup="dialog">
           <MessageCircle size={16} aria-hidden="true" /> <span>Написать WIND</span>
         </button>
-        {onVoice && <button className="speech-mic" type="button" onClick={onVoice} aria-label="Голосовой чат с WIND" aria-haspopup="dialog">
-          <Mic size={18} />
-        </button>}
       </div>
     </div>
   );

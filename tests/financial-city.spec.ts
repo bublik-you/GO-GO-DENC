@@ -208,7 +208,7 @@ test("the old character and finished lesson migrate without a duplicate reward",
     localStorage.setItem("denc.wind.mood", JSON.stringify("strict"));
   });
   await page.goto("./");
-  await expect(page.getByRole("button", { name: "Максимальный контроль" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".wind-showcase")).toHaveAttribute("data-control-mode", "maximum");
   await navigate(page, "Профиль");
   await expect(page.locator(".profile-xp")).toHaveText("300 XP");
   await expect(page.getByText("Держу курс")).toBeVisible();
