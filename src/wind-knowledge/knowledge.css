@@ -5,7 +5,7 @@
   inset-block-start: 0;
   margin-block-end: .85rem;
   padding-block: .3rem .45rem;
-  background: var(--white);
+  background: var(--ivory);
 }
 
 .knowledge-stack, .knowledge-concept, .knowledge-practice, .knowledge-practice form,
@@ -187,7 +187,6 @@
 .chat-message-content .knowledge-sources p { padding: 0; background: none; }
 .chat-message-content .knowledge-sources { inline-size: 100%; }
 .chat-message--user .chat-message-content { justify-items: end; }
-.city-study-actions { margin-block-start: .5rem; }
 
 .library-idea { position: relative; display: grid; gap: .7rem; padding: 1rem; border: 1px solid #cbd6ad; border-radius: 1rem; background: #f3f7e8; }
 .library-idea h3 { display: flex; align-items: baseline; gap: .35rem; }
@@ -245,3 +244,38 @@
   .dialog-sheet--knowledge .knowledge-options--compare .answer-button span { grid-column: 1 / -1; }
   .lab-sliders { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 }
+
+.fincult-catalog {
+  padding: clamp(.85rem, 3vw, 1.2rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-large);
+  background: #edf2e8;
+}
+.fincult-intro { display: flex; align-items: center; gap: .75rem; }
+.fincult-intro p { margin-block-start: .22rem; color: var(--muted); font-size: .88rem; }
+.fincult-list, .fincult-readings ul { display: grid; gap: .4rem; }
+.fincult-list li {
+  min-inline-size: 0;
+  padding: .62rem .8rem 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--white);
+}
+.fincult-list a, .fincult-readings a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+  min-block-size: 2.75rem;
+  color: #23492e;
+  font-weight: 690;
+  line-height: 1.3;
+  text-decoration-color: #9ab38b;
+  text-underline-offset: .2em;
+}
+.fincult-list a:hover, .fincult-readings a:hover { color: #44640b; text-decoration-color: currentColor; }
+.fincult-list li > button { font-size: .8rem; }
+.fincult-readings summary svg { color: var(--positive); vertical-align: text-bottom; margin-inline-end: .3rem; }
+.fincult-readings ul { padding-block-start: .2rem; }
+.fincult-readings li + li { border-block-start: 1px solid var(--line); }
+.trail-catalog .knowledge-note { color: var(--ink); }

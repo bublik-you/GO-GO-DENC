@@ -19,7 +19,7 @@ type WindShowcaseProps = {
   pageVisible: boolean;
   motionReduced: boolean;
   onDismiss: (id: number) => void;
-  onChat: () => void;
+  onChat: (initialMessage?: string) => void;
 };
 
 function WindShowcase({ mode, reaction, panelOpen, conversationOpen, pageVisible, motionReduced, onDismiss, onChat }: WindShowcaseProps) {
@@ -44,7 +44,7 @@ function WindShowcase({ mode, reaction, panelOpen, conversationOpen, pageVisible
           <path className="orbit-accent" d="M14 78h35M5 87h25m285 112h38m-31 9h23M306 45h16m-8-8v16" />
           <path d="M106 34v12m-6-6h12m208 132v12m-6-6h12" />
         </svg>
-        <button type="button" className="mascot-button" aria-label="Нажать на WIND" aria-haspopup="dialog" onClick={onChat}
+        <button type="button" className="mascot-button" aria-label="Нажать на WIND" aria-haspopup="dialog" onClick={() => onChat()}
           onPointerMove={(event) => { if (!motionReduced && activity === "idle") followWindPointer(avatar.current, event); }}
           onPointerLeave={() => resetWindGaze(avatar.current)} onBlur={() => resetWindGaze(avatar.current)}>
           <WindCharacter emotion={emotion} effect={reaction?.effect} revision={reaction?.id} gesture={gesture}

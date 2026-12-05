@@ -10,14 +10,16 @@ import investing from "./data/exercises/investing.json";
 import taxes from "./data/exercises/taxes.json";
 import security from "./data/exercises/security.json";
 import interactive from "./data/exercises/interactive.json";
+import articles from "./data/article-exercises.json";
 import type { Concept, CurriculumTopic, Difficulty, Exercise, Scenario, Source } from "./types";
 
 export const sources = sourcesData as Source[];
 export const concepts = conceptsData as Concept[];
 export const scenarios = scenariosData as Scenario[];
 export const exercises = [budget, habits, savings, banking, credit, investing, taxes, security, interactive].flat() as Exercise[];
+export const articleExercises = articles as Exercise[];
 export const conceptById = new Map(concepts.map((concept) => [concept.id, concept]));
-export const exerciseById = new Map(exercises.map((exercise) => [exercise.id, exercise]));
+export const exerciseById = new Map([...exercises, ...articleExercises].map((exercise) => [exercise.id, exercise]));
 export const scenarioById = new Map(scenarios.map((scenario) => [scenario.id, scenario]));
 export const sourceById = new Map(sources.map((source) => [source.id, source]));
 

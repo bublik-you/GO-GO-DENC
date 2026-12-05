@@ -19,9 +19,9 @@ function exerciseCard(exercise: Exercise, progress: LearningProgress, complete: 
   };
 }
 
-export function ProgramList({ items, progress, preferredLevel, recommendedId, legacy, motionReduced, showWind, onChoose }: {
+export function ProgramList({ items, progress, preferredLevel, recommendedId, legacy, motionReduced, compactFilters, onChoose }: {
   items: readonly Exercise[]; progress: LearningProgress; preferredLevel: Difficulty; recommendedId?: string;
-  legacy?: LegacyTask; motionReduced: boolean; showWind: boolean; onChoose: (exercise: Exercise) => void;
+  legacy?: LegacyTask; motionReduced: boolean; compactFilters?: boolean; onChoose: (exercise: Exercise) => void;
 }) {
   const completed = useMemo(() => new Set(progress.completed), [progress.completed]);
   const cards: TaskListItem[] = items.map((exercise) => ({
@@ -39,15 +39,15 @@ export function ProgramList({ items, progress, preferredLevel, recommendedId, le
   }
 
   return <TaskList cards={cards} preferredLevel={preferredLevel} recommendedId={recommendedId}
-    motionReduced={motionReduced} showWind={showWind} />;
+    motionReduced={motionReduced} compactFilters={compactFilters} />;
 }
 
-export function PracticeRecommendation({ exercise, progress, actionLabel, showWind, motionReduced, onChoose }: {
-  exercise: Exercise; progress: LearningProgress; actionLabel: string; showWind: boolean; motionReduced: boolean; onChoose: () => void;
+export function PracticeRecommendation({ exercise, progress, actionLabel, motionReduced, onChoose }: {
+  exercise: Exercise; progress: LearningProgress; actionLabel: string; motionReduced: boolean; onChoose: () => void;
 }) {
   const { search: _, id, ...card } = exerciseCard(exercise, progress, progress.completed.includes(exercise.id));
   const { opening, launch } = useTaskLaunch(motionReduced);
-  return <AnimatedTaskCard {...card} description={exercise.skill} showWind={showWind} recommended={card.status === "available"}
+  return <AnimatedTaskCard {...card} description={exercise.skill} recommended={card.status === "available"}
     actionLabel={card.status === "in-progress" && actionLabel === "Начать урок" ? undefined : actionLabel}
     opening={opening === id} inactive={opening !== undefined} onStart={() => launch(id, onChoose)} />;
 }

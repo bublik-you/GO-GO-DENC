@@ -22,7 +22,7 @@ import { usePageVisibility } from "./hooks/useWindPerformance";
 import { BudgetPage } from "./pages/BudgetPage";
 import { HomePage } from "./pages/HomePage";
 import { ProfilePage } from "./pages/ProfilePage";
-import { TasksPage, type CityArrival } from "./pages/TasksPage";
+import { TasksPage, type PathArrival } from "./pages/TasksPage";
 
 type Panel =
   | { type: "settings" }
@@ -34,9 +34,10 @@ const readBoolean = (value: unknown) => value === true;
 export default function App() {
   const [page, setPage] = useState<AppPage>("home");
   const [panel, setPanel] = useState<Panel>();
-  const [chat, setChat] = useState<{ context?: WindChatContext }>();
+  const [chat, setChat] = useState<{ context?: WindChatContext; initialMessage?: string }>();
   const studyRevision = useRef(0);
-  const [cityArrival, setCityArrival] = useState<CityArrival>();
+  const [pathArrival, setPathArrival] = useState<PathArrival>();
+  const pathPosition = useRef<number | null>(null);
   const [mode, setMode] = useLocalStorage("denc.wind.mood", defaultControlMode, readControlMode);
   const [preferences, setPreferences] = useLocalStorage("denc.wind.preferences", defaultPreferences, readWindPreferences);
   const [answers, setAnswers] = useLocalStorage("denc.transactions.answers", {}, readTransactionAnswers);
@@ -76,6 +77,8 @@ export default function App() {
     onMode: chooseMode,
     onPreference: (setting, checked) => setPreferences((previous) => ({ ...previous, [setting]: checked })),
     onReduceMotion: setReduceMotion,
+    difficulty,
+    onDifficulty: setDifficulty,
   };
 
   function navigate(nextPage: AppPage) {
@@ -88,7 +91,7 @@ export default function App() {
       }
     }
     if (nextPage === "profile") reactions.enqueue({ type: "profile", xp: getLearningSummary(progress).xp });
-    if (nextPage !== "tasks") setCityArrival(undefined);
+    if (nextPage !== "tasks") setPathArrival(undefined);
     setPage(nextPage);
     window.scrollTo(0, 0);
   }
@@ -101,6 +104,9 @@ export default function App() {
   const closePanel = () => setPanel(undefined);
   const openChat = (context?: WindChatContext) => {
     if (!preferences.assistantOff) setChat({ context });
+  };
+  const askWind = (initialMessage?: string) => {
+    if (!preferences.assistantOff) setChat({ initialMessage });
   };
 
   function openTransaction(transaction: Transaction) {
@@ -159,26 +165,27 @@ export default function App() {
     return { earned, improved: topicComplete || after.stage > before.stage, topicComplete };
   };
 
-  function returnToCity(topic: CityArrival["topic"], earned: number) {
+  function returnToPath(topic: PathArrival["topic"], earned: number) {
     closePanel();
     navigate("tasks");
-    setCityArrival({ topic, earned });
+    setPathArrival({ topic, earned });
   }
 
   return (
     <div className="app-shell" data-reduce-motion={reduceMotion || undefined} data-wind-hidden={!pageVisible || undefined}>
-      <AppHeader onSettings={openSettings} onChat={page !== "home" && !preferences.assistantOff ? () => openChat() : undefined} />
-      <main>
+      <AppHeader onSettings={openSettings} xp={page === "home" ? getLearningSummary(progress).xp : undefined}
+        onChat={page !== "home" && !preferences.assistantOff ? () => openChat() : undefined} />
+      <main key={page} className="app-view">
         {page === "home" && <HomePage mode={mode} preferences={preferences} reaction={reactions.active}
           panelOpen={Boolean(panel || chat)} conversationOpen={Boolean(chat)} pageVisible={pageVisible} motionReduced={motionReduced}
-          onDismiss={reactions.dismiss} onChat={() => openChat()} onSettings={openSettings}
+          onDismiss={reactions.dismiss} onChat={askWind} onSettings={openSettings}
           onTransaction={openTransaction} />}
         {page === "budget" && <BudgetPage mode={mode} preferences={preferences} motionReduced={motionReduced}
-          onGoal={(goal) => openChat({ type: "goal", ...goal })} />}
+          onGoal={(goal) => openChat({ type: "goal", ...goal })} onTransaction={openTransaction} />}
         {page === "tasks" && <TasksPage progress={progress} mode={mode} preferences={preferences}
-          motionReduced={motionReduced} panelOpen={Boolean(panel || chat)} chatOpen={Boolean(chat)} onCompleteLesson={completeLesson}
-          difficulty={difficulty} onStudy={openStudy} onAttempt={submitExercise} onDraft={saveDraft} arrival={cityArrival} onChat={openChat} />}
-        {page === "profile" && <ProfilePage progress={progress} settings={settings} onStudy={openStudy} />}
+          motionReduced={motionReduced} chatOpen={Boolean(chat)} onCompleteLesson={completeLesson}
+          difficulty={difficulty} onStudy={openStudy} onAttempt={submitExercise} onDraft={saveDraft} arrival={pathArrival} onChat={openChat} position={pathPosition} />}
+        {page === "profile" && <ProfilePage progress={progress} settings={settings} onStudy={openStudy} onBudget={() => navigate("budget")} />}
       </main>
       <BottomNavigation page={page} onNavigate={navigate} />
       {panel?.type === "settings" && (
@@ -191,12 +198,12 @@ export default function App() {
           onClose={closePanel} />
       )}
       {panel?.type === "study" && (
-        <StudyDialog key={panel.revision} entry={panel.entry} difficulty={difficulty} onDifficulty={setDifficulty} onReturnToCity={returnToCity}
+        <StudyDialog key={panel.revision} entry={panel.entry} difficulty={difficulty} onDifficulty={setDifficulty} onReturnToPath={returnToPath}
           progress={progress} onAttempt={submitExercise} onDraft={saveDraft} motionReduced={motionReduced}
           showWind={!preferences.assistantOff} onClose={closePanel} onChat={openChat} chatOpen={Boolean(chat)} />
       )}
       {chat && !preferences.assistantOff && (
-        <WindChat preferences={preferences} mode={mode} context={chat.context} difficulty={difficulty}
+        <WindChat preferences={preferences} mode={mode} context={chat.context} initialMessage={chat.initialMessage} difficulty={difficulty}
           motionReduced={motionReduced} pageVisible={pageVisible} onStudy={openStudy} onClose={() => setChat(undefined)} />
       )}
     </div>

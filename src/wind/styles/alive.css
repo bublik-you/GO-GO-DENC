@@ -1,7 +1,18 @@
 .wind-stage { overflow: clip; overflow-clip-margin: 4px; }
 .wind-header-actions { display: flex; align-items: center; gap: .45rem; }
 .speech-actions { grid-area: action; display: flex; align-items: center; gap: .3rem; margin-block-start: .2rem; }
-.speech-actions .speech-action { min-block-size: 2.75rem; white-space: nowrap; }
+.speech-actions input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  padding-inline: .62rem;
+  border: 1px solid #c8d6c6;
+  border-radius: .65rem;
+  background: #fcfdf7;
+  color: var(--ink);
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
 .speech-dismiss {
   display: grid;
   place-items: center;
@@ -43,8 +54,9 @@
 .wind-goal-note .wind-illustration { --canvas: #e9efdc; }
 
 .dialog-sheet--wind-chat {
+  inset-block-end: max(var(--chat-keyboard-inset, 0px), var(--chat-dialog-offset, 0px));
   inline-size: min(100%, 37rem);
-  max-block-size: min(92dvh, 47rem);
+  max-block-size: min(calc(var(--chat-viewport, 100dvh) - .65rem), 47rem);
   background: #fcfdf8;
 }
 .dialog-sheet--wind-chat .sheet-heading { margin-block-end: .75rem; align-items: center; }
@@ -75,6 +87,9 @@
 .wind-chat-figure { inline-size: clamp(8.9rem, 38vw, 11rem); }
 .wind-chat-figure .wind-illustration { --canvas: #31432a; }
 .dialog-sheet--wind-chat .chat-log { margin-block: .35rem; min-block-size: 5.75rem; max-block-size: min(40dvh, 23rem); }
+.dialog-sheet--wind-chat[data-compact] .wind-chat-top { display: none; }
+.dialog-sheet--wind-chat[data-compact] .chat-log { min-block-size: 4rem; max-block-size: 29vh; }
+.dialog-sheet--wind-chat[data-compact] .sheet-heading { margin-block-end: .3rem; }
 .dialog-sheet--wind-chat .chat-message--wind .chat-message-content > p { background: #edf2e4; }
 .dialog-sheet--wind-chat .chat-message-content:has(.wind-practice) { max-inline-size: 100%; }
 .dialog-sheet--wind-chat .chat-prompts button { min-block-size: 2.5rem; border-color: #ced7bb; color: #334623; }
@@ -136,6 +151,7 @@
 }
 
 @media (min-width: 40rem) {
+  .dialog-sheet--wind-chat { --chat-dialog-offset: 1.25rem; }
   .wind-speech:has(.speech-dismiss) { grid-template-areas: "copy dismiss" "action action"; grid-template-columns: minmax(0, 1fr) auto; }
   .wind-speech:has(.speech-dismiss) .speech-live p { font-size: clamp(1.05rem, 1.9vw, 1.34rem); }
 }

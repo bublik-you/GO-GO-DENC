@@ -7,7 +7,7 @@ const nav = (page: Page, section: string) => page.getByRole("navigation", { name
 const study = (page: Page) => page.getByRole("dialog", { name: "Обучение с WIND" });
 const lesson = (page: Page, title: string) => page.getByRole("dialog", { name: title, exact: true });
 const library = (page: Page) => page.getByRole("dialog", { name: "Библиотека WIND" });
-const city = (page: Page) => page.getByRole("region", { name: "Карта финансового города" });
+const path = (page: Page) => page.getByRole("region", { name: "Горный маршрут" });
 const exerciseData = (file: string): Exercise[] => JSON.parse(readFileSync(new URL(`../src/wind-knowledge/data/exercises/${file}.json`, import.meta.url), "utf8"));
 
 async function startStudy(page: Page) {
@@ -74,7 +74,7 @@ test("all 250 tasks are available across eight programs at tablet size", async (
   await page.goto("./");
   await nav(page, "Задания").click();
   await page.getByRole("button", { name: "Все задания", exact: true }).click();
-  const dialog = study(page);
+  const dialog = page.getByRole("region", { name: "Каталог заданий" });
   await expect(dialog.getByText("Найдено 250 из 250")).toBeVisible();
   const counts = { budget: 35, habits: 40, savings: 30, banking: 25, credit: 30, investing: 40, taxes: 20, security: 30 };
   for (const [topic, count] of Object.entries(counts)) {
@@ -152,10 +152,11 @@ test("the discount follow-up, sourced chat and book mentor lead into the curricu
   await expect(lesson(page, "Зачеркнутая цена")).toBeVisible();
   await lesson(page, "Зачеркнутая цена").getByRole("button", { name: "Закрыть" }).click();
   await study(page).getByRole("button", { name: "Библиотека WIND" }).click();
+  await library(page).getByRole("button", { name: "Книги и источники" }).click();
   await expect(library(page)).toContainText("Мысль из книги");
   await expect(library(page).locator(".library-animated-icon")).toHaveCSS("animation-name", "none");
-  await library(page).getByText("Книги и каталог из задания", { exact: true }).click();
-  await expect(library(page).getByText(/Файл не приложен/)).toHaveCount(5);
+  await library(page).getByText("Книги из задания", { exact: true }).click();
+  await expect(library(page).getByText(/Файл не приложен/)).toHaveCount(4);
   await library(page).getByText("Проверенные материалы · 24", { exact: true }).click();
   await expect(library(page).getByRole("link")).toHaveCount(25);
   await library(page).getByRole("button", { name: "Разобрать на примере" }).click();
@@ -198,14 +199,16 @@ test("dialogue checks a reason and the eight-step scenario supports changing dec
   await expect(story.locator("[data-emotion='celebrate']")).toBeVisible();
 });
 
-test("the city exchange applies virtual trades, quarterly events and inflation and restores the portfolio", async ({ page }) => {
+test("the route exchange applies virtual trades, quarterly events and inflation and restores the portfolio", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("denc.learning.progress")) localStorage.setItem("denc.learning.progress", JSON.stringify({ completed: ["savings-target"] }));
+  });
   await page.goto("./");
   async function openExchange() {
     await nav(page, "Задания").click();
-    await page.getByRole("button", { name: "Общий вид" }).click();
-    await city(page).getByRole("button", { name: /^Биржа WIND,/ }).click();
+    await path(page).getByRole("button", { name: "Инвестиции", exact: true }).click();
     await page.getByRole("button", { name: "Открыть учебную биржу" }).click();
     return page.getByRole("region", { name: "Учебная биржа", exact: true });
   }
@@ -265,7 +268,7 @@ test("market controls update outcomes and the short quiz draws from practiced co
   expect(quiz.concepts.some((id) => investment.concepts.includes(id))).toBe(true);
 });
 
-test("finishing a program returns to its city building and saves the upgrade", async ({ page }) => {
+test("finishing a program returns to the route and saves the achievement", async ({ page }) => {
   const completed = [...exerciseData("banking"), ...exerciseData("interactive").filter(({ topic }) => topic === "banking")]
     .map(({ id }) => id).filter((id) => id !== "banking-transfer-net");
   await page.addInitScript((done) => {
@@ -277,13 +280,12 @@ test("finishing a program returns to its city building and saves the upgrade", a
   const exercise = await chooseExercise(dialog, "Чистый перевод");
   await exercise.getByRole("textbox", { name: "Числовой ответ" }).fill("2462,5");
   await exercise.getByRole("button", { name: "Проверить ответ" }).click();
-  await exercise.getByRole("button", { name: "Вернуться к зданию" }).click();
-  await expect(city(page).getByRole("button", { name: /^Банк,/ })).toHaveAttribute("data-stage", "3");
-  await expect(page.locator(".city-celebration")).toContainText("Здание улучшено");
-  await expect(city(page).locator("[data-mastered]")).toHaveCount(1);
+  await exercise.getByRole("button", { name: "Вернуться на маршрут" }).click();
+  await expect(path(page).getByRole("button", { name: "Карты и счета", exact: true })).toHaveAttribute("data-step", "complete");
+  await expect(page.locator(".path-reward")).toContainText("Банковские продукты");
   await nav(page, "Профиль").click();
-  await expect(page.getByText("Выполнена вся программа здания")).toBeVisible();
+  await expect(page.getByText("Выполнены все задания темы")).toBeVisible();
   await page.reload();
   await nav(page, "Задания").click();
-  await expect(city(page).locator("[data-mastered]")).toHaveCount(1);
+  await expect(path(page).getByRole("button", { name: "Карты и счета", exact: true })).toHaveAttribute("data-step", "complete");
 });

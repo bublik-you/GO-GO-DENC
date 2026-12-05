@@ -73,7 +73,8 @@ export function recommendExercises(training: Training, level: Difficulty, mode: 
   const recentSuccess = new Set(latest.slice(-5).filter(({ correct }) => correct).map(({ id }) => id));
   const higher = recentSuccess.size >= 4;
   const limit = Math.min(5, level + Number(higher));
-  const eligible = exercises.filter((item) => (!topic || topic === item.topic) && (!concept || item.concepts.includes(concept)));
+  const items = mode === "review" ? [...exerciseById.values()] : exercises;
+  const eligible = items.filter((item) => (!topic || topic === item.topic) && (!concept || item.concepts.includes(concept)));
   if (mode === "review") {
     return eligible.filter(({ id }) => (training.results[id]?.reviewAt ?? Infinity) <= now)
       .sort((a, b) => training.results[a.id].reviewAt - training.results[b.id].reviewAt).slice(0, 8);

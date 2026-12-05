@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { levels } from "../../catalog";
 import { sortTaskCards, type TaskStatus } from "../../taskState.mjs";
 import type { Difficulty } from "../../types";
@@ -51,8 +52,8 @@ function matchesFilter(status: TaskStatus, filter: Filter) {
   return filter === "all" || filter === status;
 }
 
-export function TaskList({ cards, preferredLevel, recommendedId, motionReduced, showWind }: {
-  cards: readonly TaskListItem[]; preferredLevel: Difficulty; recommendedId?: string; motionReduced: boolean; showWind: boolean;
+export function TaskList({ cards, preferredLevel, recommendedId, motionReduced, compactFilters }: {
+  cards: readonly TaskListItem[]; preferredLevel: Difficulty; recommendedId?: string; motionReduced: boolean; compactFilters?: boolean;
 }) {
   const [level, setLevel] = useState("");
   const [query, setQuery] = useState("");
@@ -76,8 +77,7 @@ export function TaskList({ cards, preferredLevel, recommendedId, motionReduced, 
     setPage(next);
   }
 
-  return (
-    <div className="knowledge-program task-list">
+  const controls = <>
       <TaskFilters value={filter} onChange={(value) => { setFilter(value); changePage(0); }} />
       <div className="knowledge-filters">
         <label className="knowledge-field">Поиск заданий<input type="search" value={query} maxLength={100}
@@ -89,12 +89,19 @@ export function TaskList({ cards, preferredLevel, recommendedId, motionReduced, 
           </select>
         </label>
       </div>
+  </>;
+
+  return (
+    <div className="knowledge-program task-list">
+      {compactFilters ? <details className="catalog-filters"><summary><SlidersHorizontal size={17} aria-hidden="true" /> Поиск и фильтры</summary>
+        {controls}
+      </details> : controls}
       <p className="knowledge-meta" aria-live="polite">Найдено {matched.length} из {cards.length}</p>
       {visible.length ? (
         <ul className="task-card-list" aria-label="Доступные задания">
           {visible.map(({ id, search: _, onStart, ...card }, index) => (
             <li key={id} data-task-id={id}>
-              <AnimatedTaskCard {...card} showWind={showWind} opening={id === opening} inactive={opening !== undefined}
+              <AnimatedTaskCard {...card} opening={id === opening} inactive={opening !== undefined}
                 enterIndex={entering ? index : undefined} onStart={onStart && (() => {
                   setEntering(false);
                   launch(id, onStart);

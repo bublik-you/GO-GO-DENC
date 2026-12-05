@@ -1,5 +1,6 @@
 import { budget, budgetCategories } from "../data/budget";
 import { formatRubles, transactionCategories } from "../data/transactions";
+import { CategoryIcon } from "./TransactionList";
 
 let share = 0;
 const segments = budgetCategories.map(({ amount, color }) => {
@@ -21,11 +22,15 @@ export function BudgetChart() {
           </div>
         </div>
         <ul className="budget-legend">
-          {budgetCategories.map(({ category, amount, color }) => (
-            <li key={category}>
-              <span className="chart-dot" style={{ backgroundColor: color }} aria-hidden="true" />
-              <span>{transactionCategories[category]}</span>
-              <strong>{formatRubles(amount)}</strong>
+          {budgetCategories.map(({ category, amount, limit }) => (
+            <li key={category} data-over-budget={amount > limit || undefined}>
+              <CategoryIcon category={category} />
+              <div className="category-spending">
+                <span>{transactionCategories[category]}</span>
+                <progress value={Math.min(amount, limit)} max={limit} aria-label={`Лимит категории «${transactionCategories[category]}»`}
+                  aria-valuetext={`${formatRubles(amount)} из ${formatRubles(limit)}`} />
+              </div>
+              <div className="category-amount"><strong>{formatRubles(amount)}</strong><small>из {formatRubles(limit)}</small></div>
             </li>
           ))}
         </ul>

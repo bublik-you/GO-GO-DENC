@@ -1,7 +1,7 @@
-import { ArrowUpRight, MessageCircle, Settings2 } from "lucide-react";
+import { ArrowUpRight, MessageCircle, Settings2, Sparkles } from "lucide-react";
 import { WindLines } from "./WindLines";
 
-export function AppHeader({ onSettings, onChat }: { onSettings: () => void; onChat?: () => void }) {
+export function AppHeader({ onSettings, onChat, xp }: { onSettings: () => void; onChat?: () => void; xp?: number }) {
   return (
     <header className="app-header">
       <div className="wordmark" role="img" aria-label="Деньги на ветер">
@@ -10,8 +10,9 @@ export function AppHeader({ onSettings, onChat }: { onSettings: () => void; onCh
         <WindLines />
       </div>
       <div className="wind-header-actions">
+        {xp !== undefined && <span className="header-xp"><Sparkles size={16} aria-hidden="true" /> {xp} XP</span>}
         {onChat && <button type="button" className="icon-button" aria-label="Написать WIND" aria-haspopup="dialog" onClick={onChat}><MessageCircle size={21} /></button>}
-        <button className="icon-button header-settings" aria-label="Настройки" aria-haspopup="dialog" onClick={onSettings}>
+        <button type="button" className="icon-button header-settings" aria-label="Настройки" aria-haspopup="dialog" onClick={onSettings}>
           <Settings2 size={22} strokeWidth={2.1} />
         </button>
       </div>

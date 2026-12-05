@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
+import { FincultReadings } from "../../wind-knowledge/components/FincultMaterials";
 import { TaskProgress } from "../../wind-knowledge/components/tasks/TaskProgress";
 import { TaskRewardFlight } from "../../wind-knowledge/components/tasks/TaskReward";
 import type { Lesson } from "../data/lessons";
@@ -56,7 +57,7 @@ export function LessonExercise({ lesson, complete, earned, draft, onDraft, showW
           <p>{exercise.explanation}</p>
           {earned && <TaskRewardFlight amount={lesson.reward} motionReduced={motionReduced} />}
         </div>
-        <button type="button" className="primary-button" onClick={onReturn}>Вернуться в город</button>
+        <button type="button" className="primary-button" onClick={onReturn}>Вернуться на маршрут</button>
         {showWind && onChat && <button type="button" className="knowledge-link-button" onClick={onChat}>Обсудить решение с WIND</button>}
       </div> : <form className="exercise" onSubmit={submit}>
         <fieldset>
@@ -75,6 +76,7 @@ export function LessonExercise({ lesson, complete, earned, draft, onDraft, showW
         <button className="primary-button" type="submit" disabled={draft === undefined}>Проверить ответ</button>
         {complete && <details className="knowledge-preview"><summary>Посмотреть решение</summary><p>{exercise.explanation}</p></details>}
       </form>}
+      <FincultReadings topic="habits" />
     </section>
   );
 }

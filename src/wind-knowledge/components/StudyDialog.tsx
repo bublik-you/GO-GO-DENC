@@ -9,6 +9,7 @@ import { searchConcepts } from "../search";
 import { recommendExercises, topicSkills } from "../training";
 import type { Concept, CurriculumTopic, Difficulty, Exercise } from "../types";
 import { KnowledgeLibrary } from "./KnowledgeLibrary";
+import { FincultReadings } from "./FincultMaterials";
 import { ExchangeLab, MarketLab } from "./MarketLabs";
 import { PracticeExercise, type AttemptOutcome, type OnAttempt } from "./PracticeExercise";
 import { PracticeRecommendation, ProgramList } from "./ProgramList";
@@ -49,6 +50,7 @@ function ConceptReading({ concept, onConcept, onPractice, showWind }: {
       ))}</div>
       <button type="button" className="primary-button" onClick={onPractice}>Попробовать задание по теме</button>
       <Sources ids={concept.sources} />
+      <FincultReadings concepts={[concept.id]} />
     </div>
   );
 }
@@ -133,10 +135,10 @@ function Situation({ onConcept }: { onConcept: (id: string) => void }) {
   );
 }
 
-export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttempt, onDraft, showWind, motionReduced, onClose, onReturnToCity, onChat, chatOpen }: {
+export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttempt, onDraft, showWind, motionReduced, onClose, onReturnToPath, onChat, chatOpen }: {
   entry: StudyEntry; difficulty: Difficulty; onDifficulty: (difficulty: Difficulty) => void; progress: LearningProgress;
   onAttempt: OnAttempt; onDraft: (id: string, value: unknown) => void; showWind: boolean; motionReduced: boolean; onClose: () => void;
-  onReturnToCity: (topic: CurriculumTopic, earned: number) => void;
+  onReturnToPath: (topic: CurriculumTopic, earned: number) => void;
   onChat: (context: WindChatContext) => void;
   chatOpen: boolean;
 }) {
@@ -196,7 +198,7 @@ export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttem
   }
 
   function next(outcome: AttemptOutcome) {
-    if (outcome.topicComplete && item) onReturnToCity(item.topic, outcome.earned);
+    if (outcome.topicComplete && item) onReturnToPath(item.topic, outcome.earned);
     else if (index + 1 < queue.length) setIndex(index + 1);
     else { setFinished(queue.length); setQueue([]); setIndex(0); }
   }
@@ -239,7 +241,8 @@ export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttem
         )}
         {section === "situation" && <Situation onConcept={openConcept} />}
         {section === "discussion" && <Discussion />}
-        {section === "library" && <KnowledgeLibrary showWind={showWind} sourceFilter={entry.sources} onConcept={openConcept} />}
+        {section === "library" && <KnowledgeLibrary showWind={showWind} sourceFilter={entry.sources} initialTopic={topic || undefined}
+          onConcept={openConcept} onTopic={(value) => { setTopic(value); setSection("catalog"); }} />}
         {section === "catalog" && (
           <div className="knowledge-stack">
             <label className="knowledge-field">Направление<select value={topic} onChange={(event) => setTopic(event.target.value as CurriculumTopic | "")}>
@@ -247,7 +250,7 @@ export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttem
               {Object.entries(topicNames).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
             </select></label>
             <ProgramList key={topic} items={topic ? exercisesByTopic[topic] : exercises} progress={progress}
-              preferredLevel={difficulty} recommendedId={recommendation} showWind={showWind} motionReduced={motionReduced} onChoose={openExercise} />
+              preferredLevel={difficulty} recommendedId={recommendation} motionReduced={motionReduced} onChoose={openExercise} />
           </div>
         )}
         {showSession && (
@@ -268,7 +271,7 @@ export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttem
                   <button className="primary-button" type="button" onClick={() => start(suggestions.slice(0, 3))}>Начать проверку</button>
                 </div>
               ) : (
-                <PracticeRecommendation exercise={suggestions[0]} progress={progress} showWind={showWind} motionReduced={motionReduced}
+                <PracticeRecommendation exercise={suggestions[0]} progress={progress} motionReduced={motionReduced}
                   actionLabel={section === "review" ? "Начать повторение" : "Начать урок"}
                   onChoose={() => start(suggestions.slice(0, section === "learn" ? 1 : 3))} />
               )

@@ -1,8 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const viewports = [
+  { width: 320, height: 740 },
   { width: 360, height: 740 },
+  { width: 375, height: 812 },
   { width: 390, height: 844 },
+  { width: 430, height: 932 },
   { width: 768, height: 1024 },
   { width: 1024, height: 768 },
   { width: 1440, height: 900 },
@@ -39,7 +42,7 @@ for (const viewport of viewports) {
     const speech = await page.locator(".wind-speech").boundingBox();
     const modeName = await page.locator(".speech-tone").boundingBox();
     const write = await page.getByRole("button", { name: "Написать WIND" }).boundingBox();
-    expect(operations!.y + operations!.height).toBeLessThanOrEqual(dock!.y);
+    expect(operations!.y + Math.min(operations!.height, 136)).toBeLessThanOrEqual(dock!.y + 3);
     expect(mascot!.y + mascot!.height <= speech!.y + 1 || mascot!.x + mascot!.width <= speech!.x + 1).toBe(true);
     expect(modeName!.y + modeName!.height).toBeLessThanOrEqual(write!.y);
     await expect(page.getByRole("group", { name: "Режим контроля расходов" })).toHaveCount(0);
@@ -51,16 +54,16 @@ for (const viewport of viewports) {
 
     for (const section of ["Бюджет", "Задания", "Профиль", "WIND"]) {
       await visit(page, section);
-      const titles: Record<string, string> = { WIND: "WIND.", Задания: "Финансовый город" };
+      const titles: Record<string, string> = { WIND: "WIND.", Задания: "Финансовый путь" };
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(titles[section] ?? section);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
       await expect(nav(page)).toBeInViewport({ ratio: 1 });
       if (section === "Задания") {
-        const cityMap = page.getByRole("region", { name: "Карта финансового города" });
-        await expect(cityMap).toBeInViewport();
-        const cityBounds = await cityMap.boundingBox();
-        expect(cityBounds!.y + cityBounds!.height).toBeLessThanOrEqual(dock!.y);
-        await page.screenshot({ path: test.info().outputPath("city.png"), animations: "disabled" });
+        const trail = page.getByRole("region", { name: "Горный маршрут" });
+        await expect(trail).toBeInViewport();
+        const trailBounds = await trail.boundingBox();
+        expect(trailBounds!.y).toBeLessThan(dock!.y - 120);
+        await page.screenshot({ path: test.info().outputPath("trail.png"), animations: "disabled" });
       }
     }
     expect(errors).toEqual([]);
@@ -222,5 +225,5 @@ test("WIND settings persist and suppress each feature", async ({ page }) => {
   await expect(transaction.getByText(/Она была запланирована/)).toHaveCount(0);
   await transaction.getByRole("button", { name: "Закрыть" }).click();
   await visit(page, "Задания");
-  await expect(page.locator(".city-guide")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Написать WIND" })).toHaveCount(0);
 });

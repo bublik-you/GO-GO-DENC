@@ -85,7 +85,7 @@ export function localWindReply(question: string, mode: ControlMode, preferences:
     if (/(?:какое задание|что пройти)/.test(clean) && preferences.offerTasks) return local(windMessages.taskReply);
     if (/настрой|режим контрол/.test(clean)) return local("Открой «Настройки». Там можно выбрать режим контроля, выключить подсказки или уменьшить анимацию.");
     if (/профил|прогресс/.test(clean)) return local("Прогресс занятий и XP можно посмотреть во вкладке «Профиль».");
-    return local("В «Заданиях» находятся Финансовый город и уроки. В чате можно разобрать учебный пример или задать вопрос о бюджете.");
+    return local("В «Заданиях» находятся Финансовый путь и каталог уроков. В чате можно разобрать учебный пример или задать вопрос о бюджете.");
   }
 
   const facet = windFollowUp(question);
