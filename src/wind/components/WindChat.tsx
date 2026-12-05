@@ -61,8 +61,8 @@ function PracticeChoices({ exercise, selected, active, onAnswer }: {
   );
 }
 
-export function WindChat({ preferences, mode, context, difficulty, motionReduced, pageVisible, onStudy, onClose }: {
-  preferences: WindPreferences; mode: ControlMode; context?: WindChatContext; difficulty: Difficulty;
+export function WindChat({ preferences, mode, context, initialMessage, difficulty, motionReduced, pageVisible, onStudy, onClose }: {
+  preferences: WindPreferences; mode: ControlMode; context?: WindChatContext; initialMessage?: string; difficulty: Difficulty;
   motionReduced: boolean; pageVisible: boolean; onStudy: (entry?: StudyEntry) => void; onClose: () => void;
 }) {
   const [draft, setDraft] = useState("");
@@ -106,6 +106,27 @@ export function WindChat({ preferences, mode, context, difficulty, motionReduced
   }, [messages, loading]);
 
   useEffect(() => { input.current?.focus(); }, []);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const dialog = conversation.current?.closest("dialog");
+    if (!viewport || !dialog) return;
+    const update = () => {
+      dialog.style.setProperty("--chat-viewport", `${viewport.height}px`);
+      dialog.style.setProperty("--chat-keyboard-inset", `${Math.max(0, innerHeight - viewport.height - viewport.offsetTop)}px`);
+      dialog.toggleAttribute("data-compact", viewport.height < 500);
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); };
+  }, []);
+
+  useEffect(() => {
+    if (!initialMessage) return;
+    const timer = window.setTimeout(() => { void send(initialMessage); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [initialMessage]);
 
   function appendReply(reply: WindReply, intent: WindIntent, facet?: WindFollowUp) {
     const concepts = [...new Set(reply.conceptIds.filter((id) => conceptById.has(id)))];

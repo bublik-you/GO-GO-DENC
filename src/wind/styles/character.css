@@ -158,7 +158,7 @@
 .wind-illustration[data-gesture="explain"] .wind-arm--right { animation: wind-present 820ms var(--ease-out) both; }
 .wind-illustration:is([data-expression="reply"], [data-expression="welcome"]) .wind-lift { animation: wind-float 5.8s .95s ease-in-out infinite; }
 .wind-illustration[data-static] :is(.wind-lift, .wind-arm, .wind-eye, .wind-body, .wind-pupil) { animation: none; transition: none; }
-[data-wind-hidden] :is(.wind-illustration *, .wind-illustration, .task-air, .task-card-wake) { animation-play-state: paused !important; }
+[data-wind-hidden] :is(.wind-illustration *, .wind-illustration) { animation-play-state: paused !important; }
 
 @keyframes wind-air-pass {
   0%, 100% { opacity: 0; transform: translateX(-8px); }

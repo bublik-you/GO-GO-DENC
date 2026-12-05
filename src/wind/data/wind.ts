@@ -60,7 +60,7 @@ export const windSettings: {
   { id: "budgetAlerts", label: "Предупреждать о превышении бюджета", description: "Показывать заметку рядом с расходами." },
   { id: "analyzeUnplanned", label: "Анализировать незапланированные расходы", description: "Предлагать сверку с бюджетом после ответа." },
   { id: "offerTasks", label: "Предлагать финансовые задания", description: "Предлагать упражнение в чате." },
-  { id: "learningReminders", label: "Напоминать об обучении", description: "Показывать подсказки в финансовом городе." },
+  { id: "learningReminders", label: "Напоминать об обучении", description: "Показывать подсказки на финансовом маршруте." },
   { id: "dailyReports", label: "Показывать ежедневные отчёты", description: "Давать сводку за сегодня в чате." },
   { id: "initiativeMessages", label: "Отправлять инициативные сообщения", description: "Иногда начинать разговор на главном экране." },
 ];
@@ -84,7 +84,7 @@ const largest = today.reduce<(typeof today)[number] | undefined>((top, row) => !
 export const windMessages = {
   initiative: "Я рядом, если захочешь сверить покупку с планом.",
   budgetAlert: (amount: number) => `Подписки на ${formatRubles(amount)} выше плана на месяц.`,
-  learningFirst: "В магазине привычек есть короткая задача на остаток бюджета.",
+  learningFirst: "В теме «Финансовые привычки» есть короткая задача на остаток бюджета.",
   chatWelcome: "Привет! Я WIND. Что разберём — траты, цель или вопрос из урока?",
   dailyPrompt: "Что было сегодня?",
   dailyReport: `В демо-истории за сегодня ${today.length === 3 ? "три покупки" : `покупок ${today.length}`} на ${formatRubles(spentToday)}.${largest ? ` Самая крупная — ${largest.name.toLocaleLowerCase("ru")}.` : ""}`,

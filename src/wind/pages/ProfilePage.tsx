@@ -3,18 +3,19 @@ import { exerciseById, topicNames } from "../../wind-knowledge/catalog";
 import type { StudyEntry } from "../../wind-knowledge/components/StudyDialog";
 import { topicSkills } from "../../wind-knowledge/training";
 import { SettingsPanel, type SettingsProps } from "../components/SettingsPanel";
+import { SkillTree } from "../components/path/SkillTree";
 import { getLearningSummary, topicCount, type LearningProgress } from "../data/lessons";
-import { profile } from "../data/profile";
+import { goals } from "../data/budget";
+import { getLearningLevel, profile } from "../data/profile";
+import { formatRubles } from "../data/transactions";
 
 const formatDate = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" });
 
-export function ProfilePage({ progress, settings, onStudy }: {
-  progress: LearningProgress; settings: SettingsProps; onStudy: (entry?: StudyEntry) => void;
+export function ProfilePage({ progress, settings, onStudy, onBudget }: {
+  progress: LearningProgress; settings: SettingsProps; onStudy: (entry?: StudyEntry) => void; onBudget: () => void;
 }) {
   const { xp, completedTopics, achievements } = getLearningSummary(progress);
-  const levelsEarned = xp < profile.nextLevelXp ? 0 : 1 + Math.floor((xp - profile.nextLevelXp) / 200);
-  const level = profile.level + levelsEarned;
-  const nextLevelXp = profile.nextLevelXp + levelsEarned * 200;
+  const { level, next, value, range } = getLearningLevel(xp);
   const skills = [...topicSkills(progress.training)];
   const attempts = progress.training.history.slice(-6).reverse();
 
@@ -39,10 +40,11 @@ export function ProfilePage({ progress, settings, onStudy }: {
             <div className="profile-progress">
               <span>Пройдено тем <strong>{completedTopics} из {topicCount}</strong></span>
               <progress value={completedTopics} max={topicCount} aria-label="Пройдено тем" />
-              <span>До уровня {level + 1} <strong>{xp} / {nextLevelXp} XP</strong></span>
-              <progress value={xp} max={nextLevelXp} aria-label="Очки до следующего уровня" />
+              <span>До уровня {level + 1} <strong>{next - xp} XP</strong></span>
+              <progress value={value} max={range} aria-label="Очки до следующего уровня" />
             </div>
           </section>
+          <SkillTree progress={progress} onChoose={(topic) => onStudy({ section: "catalog", topic })} />
           <section className="content-card profile-training">
             <h2>Учебная практика</h2>
             <button className="primary-button" type="button" onClick={() => onStudy()}>
@@ -71,13 +73,19 @@ export function ProfilePage({ progress, settings, onStudy }: {
               })}
             </ul>
           </section>
+          <section className="content-card">
+            <h2>Финансовые цели</h2>
+            <ul className="goal-list">{goals.map(({ id, name, saved, target }) => (
+              <li key={id}><strong>{name}</strong><progress value={saved} max={target} aria-label={name} /><span>{formatRubles(saved)} из {formatRubles(target)}</span></li>
+            ))}</ul>
+            <button type="button" className="knowledge-link-button" onClick={onBudget}>Открыть бюджет</button>
+          </section>
         </div>
         <section className="content-card profile-settings">
           <h2>Настройки</h2>
           <SettingsPanel {...settings} />
         </section>
       </div>
-      <p className="profile-tagline">Хватит спускать. Начни управлять.</p>
     </div>
   );
 }

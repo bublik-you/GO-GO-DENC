@@ -1,5 +1,5 @@
 import { profile } from "./profile";
-import { exercises, exerciseById, exercisesByTopic, scenarioById } from "../../wind-knowledge/catalog";
+import { exerciseById, exercisesByTopic, scenarioById } from "../../wind-knowledge/catalog";
 import { readTaskDraft, type TaskDraft } from "../../wind-knowledge/taskState.mjs";
 import { readTraining, type Training } from "../../wind-knowledge/training";
 
@@ -78,7 +78,7 @@ export function readLearningProgress(value: unknown): LearningProgress {
   const complete = new Set(stored.completed);
   const training = readTraining(stored.training);
   const previous = allLessons.filter(({ id, initial }) => initial || complete.has(id)).map(({ id }) => id);
-  const knowledge = exercises.filter(({ id }) => complete.has(id) || (training.results[id]?.correct ?? 0) > 0).map(({ id }) => id);
+  const knowledge = [...exerciseById.keys()].filter((id) => complete.has(id) || (training.results[id]?.correct ?? 0) > 0);
   const drafts: LearningProgress["drafts"] = {};
   if (stored.drafts && typeof stored.drafts === "object") {
     for (const [id, value] of Object.entries(stored.drafts)) {
@@ -116,7 +116,7 @@ export function getLearningSummary(progress: LearningProgress) {
   const achievements = [
     ...profile.achievements.filter(({ lesson }) => progress.completed.includes(lesson)),
     ...topicProgress.filter(({ mastered }) => mastered).map(({ id }) => ({
-      id: `program-${id}`, title: topics[id].name, description: "Выполнена вся программа здания",
+      id: `program-${id}`, title: topics[id].name, description: "Выполнены все задания темы",
     })),
   ];
   return { xp, completedTopics, nextTopic, achievements };

@@ -1,205 +1,208 @@
-import { useEffect, useState } from "react";
-import { Flag, LocateFixed, Sparkles, Wind } from "lucide-react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { BookOpen, ChartNoAxesCombined, ChevronUp, Flag, LibraryBig, ListChecks, Map, Medal, Play, Sparkles } from "lucide-react";
+import { articleExercises, exercises, exercisesByTopic } from "../../wind-knowledge/catalog";
 import { ExchangeLab } from "../../wind-knowledge/components/MarketLabs";
 import { PracticeExercise, type OnAttempt } from "../../wind-knowledge/components/PracticeExercise";
+import { ProgramList } from "../../wind-knowledge/components/ProgramList";
 import type { StudyEntry } from "../../wind-knowledge/components/StudyDialog";
 import { TaskScreen } from "../../wind-knowledge/components/tasks/TaskScreen";
 import type { Difficulty, Exercise } from "../../wind-knowledge/types";
 import type { WindChatContext } from "../behavior/localWind";
-import { BuildingInfo } from "../components/city/BuildingInfo";
-import { CityMap, focusPoint } from "../components/city/CityMap";
-import type { CityWalk } from "../components/city/CityWind";
 import { DialogSheet } from "../components/DialogSheet";
 import { LessonExercise } from "../components/LessonExercise";
-import { cityLocations, entrance, readCityLocation, type CityLocation, type CityLocationId } from "../data/city";
-import { getLearningSummary, getTopicProgress, topicCount, topics, type LearningProgress, type Lesson, type TopicId } from "../data/lessons";
+import { centerTrail, MountainRoute } from "../components/path/MountainRoute";
+import { PathProgress } from "../components/path/PathProgress";
+import { TopicProgram } from "../components/path/TopicProgram";
+import { nextTrailTopic, topicDetails, type TrailId } from "../data/learningPath";
+import { getLearningSummary, getTopicProgress, topicCount, topicIds, topics, type LearningProgress, type Lesson, type TopicId } from "../data/lessons";
 import { windMessages, type ControlMode, type WindPreferences } from "../data/wind";
 import { reactionFor } from "../data/windReactions";
-import { useCityCamera } from "../hooks/useCityCamera";
-import { useLocalStorage } from "../hooks/useLocalStorage";
 
-type CityScene =
-  | { type: "map" }
-  | { type: "approach"; location: CityLocation; visitable: boolean; walk?: CityWalk }
-  | { type: "building"; location: CityLocation; lesson?: Lesson; exercise?: Exercise; exchange?: boolean; earned?: number; improved?: boolean }
-  | { type: "celebrate"; location: CityLocation; earned: number; improved?: boolean };
+type ActiveTask = { exercise: Exercise; lesson?: undefined; earned?: number } | { lesson: Lesson; exercise?: undefined; earned?: number };
+export type PathArrival = { topic: TopicId; earned: number };
 
-export type CityArrival = { topic: TopicId; earned: number };
-
-export function TasksPage({ progress, preferences, mode, motionReduced, panelOpen, chatOpen, onCompleteLesson, difficulty, onStudy, onAttempt, onDraft, arrival, onChat }: {
-  progress: LearningProgress;
-  preferences: WindPreferences;
-  mode: ControlMode;
-  motionReduced: boolean;
-  panelOpen: boolean;
-  chatOpen: boolean;
-  onCompleteLesson: (lesson: Lesson) => boolean;
-  difficulty: Difficulty;
-  onStudy: (entry?: StudyEntry) => void;
-  onAttempt: OnAttempt;
-  onDraft: (id: string, value: unknown) => void;
-  onChat: (context: WindChatContext) => void;
-  arrival?: CityArrival;
+export function TasksPage({ progress, preferences, mode, motionReduced, chatOpen, onCompleteLesson,
+  difficulty, onStudy, onAttempt, onDraft, arrival, onChat, position }: {
+  progress: LearningProgress; preferences: WindPreferences; mode: ControlMode; motionReduced: boolean; chatOpen: boolean;
+  onCompleteLesson: (lesson: Lesson) => boolean; difficulty: Difficulty; onStudy: (entry?: StudyEntry) => void;
+  onAttempt: OnAttempt; onDraft: (id: string, value: unknown) => void; onChat: (context: WindChatContext) => void;
+  arrival?: PathArrival; position: RefObject<number | null>;
 }) {
-  const [scene, setScene] = useState<CityScene>({ type: "map" });
-  const [guideLocation, setGuideLocation] = useLocalStorage<CityLocationId | null>(
-    "denc.city.lastLocation", null, readCityLocation,
-  );
-  const { xp, completedTopics, nextTopic } = getLearningSummary(progress);
-  const currentTopic = nextTopic ?? "habits";
-  const nextProgram = nextTopic && getTopicProgress(nextTopic, progress);
-  const nextLesson = nextProgram && (nextProgram.next ?? nextProgram.nextExercise);
+  const [view, setView] = useState<"path" | "catalog">("path");
+  const [catalogTopic, setCatalogTopic] = useState<TopicId>();
+  const [reading, setReading] = useState(false);
+  const [selected, setSelected] = useState<TopicId | "summit" | "exchange">();
+  const [activeTask, setActiveTask] = useState<ActiveTask>();
+  const [reward, setReward] = useState<PathArrival>();
+  const lastArrival = useRef<PathArrival | undefined>(undefined);
+  const scroll = useRef<HTMLDivElement>(null);
+  const { xp, completedTopics, achievements } = getLearningSummary(progress);
+  const current = nextTrailTopic(progress);
+  const next = current ? getTopicProgress(current, progress) : undefined;
   const guide = !preferences.assistantOff;
-  const approach = scene.type === "approach" ? scene : undefined;
-  const celebration = scene.type === "celebrate" ? scene : undefined;
-  const building = scene.type === "building" ? scene : undefined;
-  const lessonDraft = building?.lesson && progress.drafts[building.lesson.id];
-  const spotlight = scene.type === "map" ? undefined : scene.location;
-  const topicReaction = spotlight?.topic ? reactionFor({ type: "topic", topic: spotlight.topic }, mode, preferences) : undefined;
-  const camera = useCityCamera(spotlight && focusPoint(spotlight));
+  const topic = selected && selected !== "summit" && selected !== "exchange" ? selected : undefined;
+  const guideMessage = topic ? reactionFor({ type: "topic", topic }, mode, preferences)?.message : undefined;
 
   useEffect(() => {
-    if (!arrival) return;
-    const location = cityLocations[arrival.topic];
-    setGuideLocation(location.id);
-    setScene({ type: "celebrate", location, earned: arrival.earned, improved: true });
-  }, [arrival, setGuideLocation]);
+    if (!arrival || arrival === lastArrival.current) return;
+    lastArrival.current = arrival;
+    setView("path");
+    setReward(arrival);
+  }, [arrival]);
 
   useEffect(() => {
-    if (!approach) return;
-    if (panelOpen) {
-      setScene({ type: "map" });
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      if (approach.visitable) setGuideLocation(approach.location.id);
-      setScene({ type: "building", location: approach.location });
-    }, motionReduced ? 0 : approach.walk?.duration ?? 260);
+    if (!reward) return;
+    const timer = window.setTimeout(() => setReward(undefined), 4200);
     return () => window.clearTimeout(timer);
-  }, [approach, motionReduced, panelOpen, setGuideLocation]);
+  }, [reward]);
 
-  useEffect(() => {
-    if (!celebration) return;
-    const timer = window.setTimeout(() => setScene({ type: "map" }), 3400);
-    return () => window.clearTimeout(timer);
-  }, [celebration]);
-
-  function choose(location: CityLocation) {
-    const visitable = location.id === "achievement" || Boolean(location.topic
-      && getTopicProgress(location.topic, progress).status !== "locked");
-    if (motionReduced || !guide) {
-      if (visitable) setGuideLocation(location.id);
-      setScene({ type: "building", location });
-      return;
-    }
-
-    const from = entrance(guideLocation);
-    const to = entrance(location.id);
-    const length = Math.hypot(to.x - from.x, to.y - from.y);
-    const walk = visitable && guideLocation !== location.id
-      ? { from, to, duration: Math.min(980, 470 + length * .65) } : undefined;
-    setScene({ type: "approach", location, visitable, walk });
+  function choose(id: TrailId) {
+    if (id === "start") onStudy({ concept: "budget" });
+    else setSelected(id);
   }
 
-  function closeBuilding() {
-    if (building && building.earned !== undefined) {
-      setScene({ type: "celebrate", location: building.location, earned: building.earned, improved: building.improved });
-    } else {
-      setScene({ type: "map" });
-    }
+  function continuePath() {
+    if (scroll.current) centerTrail(scroll.current, current ?? "summit", motionReduced ? "instant" : "smooth")?.focus({ preventScroll: true });
   }
 
-  function closeTask() {
-    setScene((current) => current.type === "building" ? {
-      ...current, exercise: undefined, lesson: undefined, earned: undefined, improved: undefined,
-    } : current);
+  function showCatalog(id?: TopicId) {
+    setSelected(undefined);
+    setReading(false);
+    setCatalogTopic(id);
+    setView("catalog");
   }
+
+  function study(entry?: StudyEntry) {
+    setSelected(undefined);
+    onStudy(entry);
+  }
+
+  function finishTask() {
+    const earned = activeTask?.earned;
+    const finishedTopic = activeTask?.exercise?.topic ?? topic;
+    setActiveTask(undefined);
+    setSelected(undefined);
+    if (earned && finishedTopic) setReward({ topic: finishedTopic, earned });
+  }
+
+  const nextTitle = next?.next?.name ?? next?.nextExercise?.title;
 
   return (
-    <div className="app-page tasks-page" onKeyDown={(event) => {
-      if (event.key === "Escape" && (approach || celebration)) setScene({ type: "map" });
-    }}>
-      <div className="page-heading"><h1>Финансовый город</h1></div>
-      <section className="city-progress" aria-label="Прогресс в городе">
-        <div className="city-progress-stat city-progress-xp">
-          <span className="city-progress-icon"><Sparkles size={21} aria-hidden="true" /></span>
-          <div><span>Общий опыт</span><strong>{xp} XP</strong></div>
-        </div>
-        <div className="city-progress-stat">
-          <div><span>Освоено тем</span><strong>{completedTopics} из {topicCount}</strong></div>
-          <progress value={completedTopics} max={topicCount} aria-label="Прогресс обучения" />
-        </div>
-        <button type="button" className="city-topic-button" disabled={Boolean(spotlight)}
-          onClick={() => camera.locate(focusPoint(cityLocations[currentTopic]))}>
-          <div>
-            <span>{nextTopic ? "Текущая тема" : "Последняя тема"}</span>
-            <strong>{topics[currentTopic].name}</strong>
-            <small>{nextLesson ? `Урок доступен · ${nextLesson.reward} XP` : "Все доступные задания пройдены"}</small>
-          </div>
-          <LocateFixed size={20} aria-hidden="true" />
+    <div className="app-page tasks-page">
+      <div className="page-heading path-heading">
+        <div><p className="section-kicker">Задания</p><h1>{view === "path" ? "Финансовый путь" : "Каталог заданий"}</h1></div>
+        <button type="button" className="icon-button path-library-button" aria-label="Библиотека WIND" onClick={() => study({ section: "library" })}>
+          <LibraryBig size={21} aria-hidden="true" />
         </button>
-      </section>
-      <div className="city-scene-frame">
-        <CityMap camera={camera} progress={progress} nextTopic={nextTopic} guide={guide} mode={mode}
-          spotlight={spotlight?.id} walk={approach?.walk} guideLocation={guideLocation} guideCaption={approach?.location.name}
-          motionReduced={motionReduced} celebration={celebration?.location.id} topicReaction={topicReaction} onChoose={choose} />
-        {celebration && (
-          <div className="city-celebration">
-            <span className="city-celebration-icon"><Flag size={22} aria-hidden="true" /></span>
-            <div role="status"><strong>+{celebration.earned} XP</strong><span>{celebration.improved ? "Здание улучшено" : "Навык закреплён"}</span></div>
-            <button type="button" onClick={() => setScene({ type: "map" })}>Пропустить анимацию</button>
-          </div>
-        )}
       </div>
-      <div className="city-map-footer">
-        <p id="city-map-help">Перетаскивай карту и меняй масштаб. На клавиатуре работают стрелки и +/−.</p>
-        {guide && preferences.learningReminders && nextTopic === "habits" && (
-          <p className="city-lesson-hint" aria-label="Подсказка WIND"><Wind size={18} aria-hidden="true" />{windMessages.learningFirst}</p>
-        )}
+      <PathProgress xp={xp} completedTopics={completedTopics} totalTopics={topicCount} />
+      <div className="path-toolbar">
+        <div className="path-views" role="group" aria-label="Вид заданий">
+          <button type="button" aria-pressed={view === "path"} onClick={() => setView("path")}><Map size={17} /> Маршрут</button>
+          <button type="button" aria-pressed={view === "catalog"} onClick={() => setView("catalog")}><ListChecks size={17} /> Все задания</button>
+        </div>
+        {view === "catalog" && <button type="button" className="outline-button catalog-fincult-toggle" aria-pressed={reading} onClick={() => {
+          setReading(!reading);
+          setCatalogTopic(undefined);
+        }}><BookOpen size={16} aria-hidden="true" /> По статьям «Финкульта»</button>}
       </div>
-      <div className="knowledge-actions city-study-actions">
-        <button type="button" className="primary-button" onClick={() => onStudy()}>Обучение с WIND</button>
-        <button type="button" onClick={() => onStudy({ section: "library" })}>Библиотека WIND</button>
-        <button type="button" onClick={() => onStudy({ section: "catalog" })}>Все задания</button>
-      </div>
-      {building && (
-        <DialogSheet title={building.location.name} covered={Boolean(building.exercise || building.lesson || chatOpen)}
-          className={`dialog-sheet--city ${building.exchange ? "dialog-sheet--knowledge" : building.location.topic || building.location.id === "bonus" ? "dialog-sheet--task-module" : ""}`} onClose={closeBuilding}>
-          {building.exchange ? <ExchangeLab /> : <BuildingInfo location={building.location} progress={progress} difficulty={difficulty}
-            showWind={guide} motionReduced={motionReduced} guideMessage={topicReaction?.message}
-            onStart={(lesson) => setScene((current) => current.type === "building" && !current.lesson && !current.exercise ? { ...current, lesson } : current)}
-            onPractice={(exercise) => setScene((current) => current.type === "building" && !current.lesson && !current.exercise ? { ...current, exercise } : current)}
-            onExchange={() => setScene({ ...building, exchange: true })}
-            onLibrary={(sources) => { setScene({ type: "map" }); onStudy({ section: "library", sources }); }} />}
+      {view === "path" ? (
+        <div className="path-layout">
+          <section className="trail-frame" aria-label="Финансовый путь">
+            <MountainRoute progress={progress} current={current} selected={topic ?? (selected === "summit" ? selected : undefined)}
+              position={position} reduced={motionReduced} onChoose={choose} scrollRef={scroll} />
+            <div className="trail-controls">
+              <button type="button" className="path-scroll-next" onClick={continuePath}>
+                <ChevronUp size={17} aria-hidden="true" /> {current ? "Продолжить обучение" : "К вершине"}
+              </button>
+            </div>
+          </section>
+          <aside className="path-sidebar">
+            <div className="path-next">
+              <p className="section-kicker"><Flag size={17} aria-hidden="true" /> {current ? "На маршруте" : "Маршрут пройден"}</p>
+              <h2>{current ? topics[current].name : "Достижения"}</h2>
+              {nextTitle && <p>{nextTitle}</p>}
+              {current === "habits" && guide && preferences.learningReminders && (
+                <p aria-label="Подсказка WIND">{windMessages.learningFirst}</p>
+              )}
+              <button type="button" className="primary-button" onClick={() => choose(current ?? "summit")}>
+                <Play size={16} fill="currentColor" aria-hidden="true" /> {current ? "Открыть тему" : "Посмотреть достижения"}
+              </button>
+            </div>
+            <div className="path-toolbox">
+              <button type="button" className="outline-button" onClick={() => study()}><BookOpen size={19} aria-hidden="true" /> Обучение с WIND</button>
+              <button type="button" className="outline-button" onClick={() => study({ section: "library" })}><LibraryBig size={19} aria-hidden="true" /> Материалы и книги</button>
+              <button type="button" className="outline-button" onClick={() => study({ section: "catalog", topic: "investing" })}>
+                <ChartNoAxesCombined size={19} aria-hidden="true" /> Учебные тренажёры
+              </button>
+            </div>
+          </aside>
+        </div>
+      ) : (
+        <section className="trail-catalog" aria-label="Каталог заданий">
+          {!reading && <label className="catalog-direction">Направление
+            <select value={catalogTopic ?? ""} onChange={(event) => setCatalogTopic((event.target.value || undefined) as TopicId | undefined)}>
+              <option value="">Все темы</option>
+              {topicIds.map((id) => <option key={id} value={id}>{topicDetails[id].filter}</option>)}
+            </select>
+          </label>}
+          {catalogTopic && <div className="catalog-topic-intro">
+            <div><h2>{topics[catalogTopic].name}</h2><p>{topicDetails[catalogTopic].description}</p></div>
+            <button type="button" className="outline-button" onClick={() => study({ section: "library", topic: catalogTopic })}>
+              <BookOpen size={17} aria-hidden="true" /> Почитать по теме
+            </button>
+          </div>}
+          <ProgramList key={reading ? "fincult" : catalogTopic ?? "all"} items={reading ? articleExercises : catalogTopic ? exercisesByTopic[catalogTopic] : exercises}
+            progress={progress} preferredLevel={difficulty} motionReduced={motionReduced} compactFilters onChoose={(exercise) => setActiveTask({ exercise })} />
+        </section>
+      )}
+      {reward && <div className="path-reward" role="status">
+        <Sparkles size={20} aria-hidden="true" /><strong>+{reward.earned} XP</strong><span>{topics[reward.topic].name}</span>
+      </div>}
+      {topic && (
+        <DialogSheet title={topics[topic].name} label="Финансовый путь" covered={Boolean(activeTask || chatOpen)}
+          className="dialog-sheet--knowledge dialog-sheet--task-module" onClose={() => setSelected(undefined)}>
+          <TopicProgram key={topic} topic={topic} progress={progress} difficulty={difficulty}
+            motionReduced={motionReduced} guideMessage={guideMessage}
+            onStart={(lesson) => setActiveTask({ lesson })} onPractice={(exercise) => setActiveTask({ exercise })}
+            onExchange={() => setSelected("exchange")} onLibrary={() => study({ section: "library", topic })}
+            onPrerequisite={setSelected} onCatalog={() => showCatalog(topic)} />
         </DialogSheet>
       )}
-      {building?.exercise && (
-        <TaskScreen title={building.exercise.title} label="Учебное задание" xp={xp} onBack={closeTask} covered={chatOpen}>
-          <PracticeExercise key={building.exercise.id} exercise={building.exercise} showWind={guide} motionReduced={motionReduced}
-              initialDraft={progress.drafts[building.exercise.id]} onDraft={onDraft}
-              onChat={() => {
-                const exercise = building.exercise;
-                if (exercise) onChat({ type: "lesson", title: exercise.title, topic: exercise.topic, conceptId: exercise.concepts[0] });
-              }}
-              onAttempt={(exercise, correct) => {
-                const outcome = onAttempt(exercise, correct);
-                const { earned, improved } = outcome;
-                if (earned) setScene({ ...building, earned, improved });
-                return outcome;
-              }} onNext={closeBuilding} nextLabel="Вернуться в город" />
+      {selected === "summit" && <DialogSheet title="Достижения" onClose={() => setSelected(undefined)}>
+        <ul className="achievement-list" aria-label="Полученные достижения">
+          {achievements.map(({ id, title, description }) => (
+            <li key={id}><span><Medal size={22} aria-hidden="true" /></span><div><strong>{title}</strong><p>{description}</p></div></li>
+          ))}
+        </ul>
+      </DialogSheet>}
+      {selected === "exchange" && <DialogSheet title="Учебная биржа" className="dialog-sheet--knowledge" onClose={() => setSelected("investing")}>
+        <ExchangeLab />
+      </DialogSheet>}
+      {activeTask?.exercise && (
+        <TaskScreen title={activeTask.exercise.title} label="Учебное задание" xp={xp} onBack={() => setActiveTask(undefined)} covered={chatOpen}>
+          <PracticeExercise key={activeTask.exercise.id} exercise={activeTask.exercise} showWind={guide} motionReduced={motionReduced}
+            initialDraft={progress.drafts[activeTask.exercise.id]} onDraft={onDraft}
+            onChat={() => {
+              const { exercise } = activeTask;
+              onChat({ type: "lesson", title: exercise.title, topic: exercise.topic, conceptId: exercise.concepts[0] });
+            }}
+            onAttempt={(exercise, correct) => {
+              const outcome = onAttempt(exercise, correct);
+              if (outcome.earned) setActiveTask({ exercise, earned: outcome.earned });
+              return outcome;
+            }} onNext={finishTask} nextLabel={view === "path" ? "Вернуться на маршрут" : "К списку заданий"} />
         </TaskScreen>
       )}
-      {building?.lesson && (
-        <TaskScreen title={building.lesson.name} label="Демо-задание" xp={xp} onBack={closeTask} covered={chatOpen}>
-          <LessonExercise key={building.lesson.id} lesson={building.lesson} showWind={guide} motionReduced={motionReduced}
-              draft={typeof lessonDraft === "number" ? lessonDraft : undefined} onDraft={onDraft}
-              onChat={() => { if (building.lesson) onChat({ type: "lesson", title: building.lesson.name, topic: building.location.topic }); }}
-              complete={progress.completed.includes(building.lesson.id)} earned={building.earned !== undefined}
-              onComplete={() => {
-                if (building.lesson && onCompleteLesson(building.lesson)) {
-                  setScene({ ...building, earned: building.lesson.reward, improved: true });
-                }
-              }} onReturn={closeBuilding} />
+      {activeTask?.lesson && (
+        <TaskScreen title={activeTask.lesson.name} label="Демо-задание" xp={xp} onBack={() => setActiveTask(undefined)} covered={chatOpen}>
+          <LessonExercise key={activeTask.lesson.id} lesson={activeTask.lesson} showWind={guide} motionReduced={motionReduced}
+            draft={typeof progress.drafts[activeTask.lesson.id] === "number" ? Number(progress.drafts[activeTask.lesson.id]) : undefined} onDraft={onDraft}
+            onChat={() => onChat({ type: "lesson", title: activeTask.lesson.name, topic })}
+            complete={progress.completed.includes(activeTask.lesson.id)} earned={activeTask.earned !== undefined}
+            onComplete={() => {
+              if (onCompleteLesson(activeTask.lesson)) setActiveTask({ lesson: activeTask.lesson, earned: activeTask.lesson.reward });
+            }} onReturn={finishTask} />
         </TaskScreen>
       )}
     </div>

@@ -12,6 +12,8 @@ const exercises = readdirSync(new URL("exercises/", folder)).filter((file) => fi
 const sources = json("sources.json");
 const concepts = json("concepts.json");
 const scenarios = json("scenarios.json");
+const fincult = json("fincult.json");
+const articleExercises = json("article-exercises.json");
 const byId = (items) => new Map(items.map((item) => [item.id, item]));
 const sourceById = byId(sources);
 const conceptById = byId(concepts);
@@ -33,6 +35,29 @@ function verifyLinks(row, key, index) {
   unique(row[key], `${row.id} ${key}`);
   for (const id of row[key]) assert.ok(index.has(id), `${row.id} links to missing ${id}`);
 }
+
+test("the imported Fincult index has all workbook entries and the article tasks have valid references and answers", () => {
+  const topicIds = new Set(exercises.map(({ topic }) => topic));
+  assert.equal(fincult.articles.length, 363);
+  assert.equal(fincult.sections.length, 58);
+  for (const list of [fincult.articles, fincult.sections]) {
+    unique(list.map(([slug]) => slug), "Fincult links");
+    for (const [slug, title, topics] of list) {
+      assert.match(slug, /^[a-z0-9][a-z0-9_-]+$/);
+      assert.ok(text(title));
+      assert.ok(topics.length && topics.every((topic) => topicIds.has(topic)), title);
+    }
+  }
+  assert.equal(articleExercises.length, 4);
+  unique([...exercises, ...articleExercises].map(({ id }) => id), "Curriculum and article task IDs");
+  for (const row of articleExercises) {
+    verifyLinks(row, "concepts", conceptById);
+    verifyLinks(row, "sources", sourceById);
+    assert.ok(topicIds.has(row.topic));
+    assert.equal(checkActivity(row.activity, row.activity.correct), true);
+    assert.equal(checkActivity(row.activity, (row.activity.correct + 1) % row.activity.options.length), false);
+  }
+});
 
 test("the curriculum has 250 distinct situations with the specified topic totals and all formats", () => {
   const counts = { budget: 35, habits: 40, savings: 30, banking: 25, credit: 30, investing: 40, taxes: 20, security: 30 };

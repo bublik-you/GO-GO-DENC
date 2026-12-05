@@ -2,6 +2,8 @@ import { useState } from "react";
 import { BookOpen, ChartNoAxesCombined } from "lucide-react";
 import { WindCharacter } from "../../wind/components/WindCharacter";
 import { conceptById, sources } from "../catalog";
+import type { CurriculumTopic } from "../types";
+import { FincultCatalog } from "./FincultMaterials";
 import { SourceList } from "./Sources";
 
 const expectedMaterials = [
@@ -13,8 +15,6 @@ const expectedMaterials = [
     tags: ["demand", "supply", "opportunity"], focus: "Рынки, стимулы и ограниченные ресурсы", bibliography: "https://www.charleswheelan.com/books.html" },
   { title: "Как устроена экономика", author: "Ха-Джун Чанг", file: "Ha-Dzhun-CHang-Kak-ustroena-ekonomika.pdf",
     tags: ["approaches", "cost", "revenue", "shocks"], focus: "Экономические системы, технологии и производительность", materials: ["chang"] },
-  { title: "Каталог «Финансовой культуры»", author: "Банк России", file: "Fincult_vse_stati(1).xlsx",
-    tags: ["budget", "deposit", "phishing"], focus: "Статьи о финансах, доступные по ссылкам" },
 ];
 
 const bookIdeas = [
@@ -30,14 +30,22 @@ const bookIdeas = [
     text: "Чанг предлагает использовать сильные стороны разных подходов. Спад продаж можно изучить через расходы мастерской, спрос учеников и правила ярмарки. Для каждого объяснения понадобятся свои данные." },
 ];
 
-export function KnowledgeLibrary({ showWind, sourceFilter, onConcept }: {
-  showWind: boolean; sourceFilter?: readonly string[]; onConcept: (id: string) => void;
+export function KnowledgeLibrary({ showWind, sourceFilter, initialTopic, onConcept, onTopic }: {
+  showWind: boolean; sourceFilter?: readonly string[]; initialTopic?: CurriculumTopic;
+  onConcept: (id: string) => void; onTopic: (topic: CurriculumTopic) => void;
 }) {
   const [selected, setSelected] = useState(0);
+  const [view, setView] = useState<"articles" | "books">(sourceFilter?.length && !initialTopic ? "books" : "articles");
   const idea = bookIdeas[selected];
   const visible = sourceFilter?.length ? sources.filter(({ id }) => sourceFilter.includes(id)) : sources;
   return (
     <div className="knowledge-stack">
+      <div className="task-filters" role="group" aria-label="Раздел библиотеки">
+        <button type="button" aria-pressed={view === "articles"} onClick={() => setView("articles")}>Статьи и подборки</button>
+        <button type="button" aria-pressed={view === "books"} onClick={() => setView("books")}>Книги и источники</button>
+      </div>
+      <div hidden={view !== "articles"}><FincultCatalog initialTopic={initialTopic} onTopic={onTopic} /></div>
+      {view === "books" && <>
       <section className="library-idea" key={idea.name}>
         {showWind && <div className="library-mascot" aria-hidden="true">
           <WindCharacter emotion="curious" />
@@ -57,7 +65,7 @@ export function KnowledgeLibrary({ showWind, sourceFilter, onConcept }: {
         <SourceList ids={visible.map(({ id }) => id)} />
       </details>
       <details className="knowledge-preview">
-        <summary>Книги и каталог из задания</summary>
+        <summary>Книги из задания</summary>
         <ul className="knowledge-source-list">
           {expectedMaterials.map(({ title, author, file, focus, tags, materials, bibliography }) => (
             <li key={file}>
@@ -71,6 +79,7 @@ export function KnowledgeLibrary({ showWind, sourceFilter, onConcept }: {
           ))}
         </ul>
       </details>
+      </>}
     </div>
   );
 }

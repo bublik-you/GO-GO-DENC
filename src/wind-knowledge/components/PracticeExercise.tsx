@@ -8,6 +8,7 @@ import { gradeTask, readTaskDraft, taskStages, type StoryDraft, type TaskDraft }
 import type { Activity, Exercise, Scenario } from "../types";
 import { ExchangeLab, MarketLab } from "./MarketLabs";
 import { Sources } from "./Sources";
+import { FincultReadings } from "./FincultMaterials";
 import { TaskProgress } from "./tasks/TaskProgress";
 import { TaskRewardFlight } from "./tasks/TaskReward";
 
@@ -242,10 +243,11 @@ export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, o
       )}
       {!feedback?.correct && <details className="knowledge-hint"><summary><Lightbulb size={17} aria-hidden="true" /> Подсказка</summary><p>{exercise.hint}</p></details>}
       {feedback?.correct && onNext && <button type="button" className="primary-button" onClick={() => onNext(feedback)}>
-        {feedback.topicComplete ? "Вернуться к зданию" : nextLabel ?? "Дальше"}
+        {feedback.topicComplete ? "Вернуться на маршрут" : nextLabel ?? "Дальше"}
       </button>}
       {feedback?.correct && showWind && onChat && <button type="button" className="knowledge-link-button" onClick={onChat}>Обсудить решение с WIND</button>}
       <Sources ids={exercise.sources} />
+      <FincultReadings topic={exercise.topic} concepts={exercise.concepts} exerciseId={exercise.id} />
     </section>
   );
 }

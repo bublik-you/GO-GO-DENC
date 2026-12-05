@@ -1,16 +1,17 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 
 let openSheets = 0;
 let pageOverflow = "";
 
-export function DialogSheet({ title, label, onClose, children, headerAside, covered, className = "" }: {
+export function DialogSheet({ title, label, onClose, children, headerAside, covered, back, className = "" }: {
   title: string;
   label?: string;
   onClose: () => void;
   children: ReactNode;
   headerAside?: ReactNode;
   covered?: boolean;
+  back?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -41,15 +42,18 @@ export function DialogSheet({ title, label, onClose, children, headerAside, cove
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="sheet-surface">
         <div className="sheet-heading">
+          {back && <button type="button" className="icon-button sheet-close sheet-back" aria-label="Закрыть урок и вернуться назад" onClick={onClose}>
+            <ArrowLeft size={21} aria-hidden="true" />
+          </button>}
           <div>
             {label && <span className="demo-label">{label}</span>}
             <h2 id={titleId}>{title}</h2>
           </div>
           <div className="sheet-controls">
             {headerAside}
-            <button type="button" className="icon-button sheet-close" aria-label="Закрыть" onClick={onClose}>
+            {!back && <button type="button" className="icon-button sheet-close" aria-label="Закрыть" onClick={onClose}>
               <X size={21} />
-            </button>
+            </button>}
           </div>
         </div>
         {children}

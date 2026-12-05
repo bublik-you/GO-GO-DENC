@@ -7,11 +7,10 @@ import "./styles/app.css";
 import "./styles/character.css";
 import "./styles/home.css";
 import "./styles/pages.css";
-import "./styles/city.css";
+import "./styles/path.css";
 import "../wind-knowledge/knowledge.css";
 import "../wind-knowledge/tasks.css";
 import "./styles/alive.css";
-import "../wind-knowledge/refinement.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

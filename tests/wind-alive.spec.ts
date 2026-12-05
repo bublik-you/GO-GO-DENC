@@ -205,3 +205,23 @@ test("legacy voice metadata has no controls, and the text service needs explicit
   expect(microphoneRequests).toBe(0);
   expect(voiceCalls).toBe(0);
 });
+
+test("the home composer sends its question and the chat input remains available in a short mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  const home = page.getByRole("textbox", { name: "Спросить WIND о финансах" });
+  await home.fill("Что такое инфляция?");
+  await home.press("Enter");
+  const dialog = chat(page);
+  await expect(dialog.getByRole("log")).toContainText("Инфляция — рост общего уровня цен");
+  const input = dialog.getByRole("textbox", { name: "Сообщение WIND" });
+  await expect(input).toBeFocused();
+  await page.setViewportSize({ width: 375, height: 410 });
+  await expect(dialog).toHaveAttribute("data-compact", "");
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await input.fill("А можно пример?");
+  await input.press("Enter");
+  await expect(dialog.getByRole("log")).toContainText("одинаковый набор стоил");
+  await expect(dialog.getByRole("button", { name: "Отправить сообщение" })).toBeVisible();
+});

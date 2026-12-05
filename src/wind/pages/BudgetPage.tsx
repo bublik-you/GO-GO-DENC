@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CircleAlert, Headphones, Luggage, Wallet } from "lucide-react";
 import { BudgetChart } from "../components/BudgetChart";
+import { TransactionList } from "../components/TransactionList";
 import { WindCharacter } from "../components/WindCharacter";
 import { budget, goals, overBudgetCategories } from "../data/budget";
-import { formatRubles } from "../data/transactions";
+import { formatRubles, type Transaction } from "../data/transactions";
 import { windMessages, type ControlMode, type WindPreferences } from "../data/wind";
 import { reactionFor } from "../data/windReactions";
 
 const goalIcons = { headphones: Headphones, trip: Luggage };
 
-export function BudgetPage({ preferences, mode, motionReduced, onGoal }: {
+export function BudgetPage({ preferences, mode, motionReduced, onGoal, onTransaction }: {
   preferences: WindPreferences; mode: ControlMode; motionReduced: boolean; onGoal: (goal: typeof goals[number]) => void;
+  onTransaction: (transaction: Transaction) => void;
 }) {
   const [goalId, setGoalId] = useState<string>();
   const selectedGoal = goals.find(({ id }) => id === goalId);
@@ -76,6 +78,7 @@ export function BudgetPage({ preferences, mode, motionReduced, onGoal }: {
           </aside>}
         </section>
       </div>
+      <TransactionList onOpen={onTransaction} />
     </div>
   );
 }

@@ -144,7 +144,7 @@ export function createWindServer({ env = process.env, fetchApi = globalThis.fetc
   async function reply({ text, mode, context, contextAllowed, turn }, signal) {
     const previous = contextAllowed === true && typeof context === "string" ? byId.get(context) : undefined;
     const intent = classifyWindMessage(text, Boolean(previous));
-    if (intent === "app") return { text: "В «Заданиях» открой нужное здание Финансового города. Сложность и повторение доступны в разделе «Обучение с WIND». Режим контроля можно изменить в настройках.", conceptIds: [], source: "local" };
+    if (intent === "app") return { text: "В «Заданиях» выбери точку Финансового пути или открой каталог. Сложность и повторение доступны в разделе «Обучение с WIND». Режим контроля можно изменить в настройках.", conceptIds: [], source: "local" };
     if (intent !== "finance" && intent !== "follow-up") return { text: localWindLine(intent, turn), conceptIds: [], source: "local", protected: intent === "private" || intent === "urgent" };
     const matches = search(text, 3);
     const references = [...new Set([...matches, ...(previous ? [previous] : [])])].slice(0, 3);
