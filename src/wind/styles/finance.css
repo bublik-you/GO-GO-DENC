@@ -84,8 +84,23 @@
 }
 .ledger-breakdown strong { font-variant-numeric: tabular-nums; }
 
-.dialog-sheet--finance { inline-size: min(100%, 46rem); max-block-size: min(93dvh, 54rem); }
-.dialog-sheet--finance .sheet-surface { padding-inline: clamp(.85rem, 3.5vw, var(--space-6)); }
+.dialog-sheet--finance {
+  --finance-inset: clamp(.85rem, 3.5vw, var(--space-6));
+  inline-size: min(100%, 46rem);
+  max-block-size: min(93dvh, 54rem);
+  scroll-padding-block-start: 4.75rem;
+}
+.dialog-sheet--finance .sheet-surface { padding-block-start: 0; padding-inline: var(--finance-inset); }
+.dialog-sheet--finance .sheet-heading {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  align-items: center;
+  margin-inline: calc(-1 * var(--finance-inset));
+  padding: .75rem var(--finance-inset);
+  border-block-end: 1px solid var(--line);
+  background: var(--ivory);
+}
 .finance-analysis, .ledger-form, .finance-source-card, .finance-report, .finance-scenarios, .finance-scenario {
   display: grid;
   gap: var(--space-3);
@@ -183,7 +198,7 @@
   font-weight: var(--weight-bold);
   content: counter(finance-finding);
 }
-.finance-findings h4, .finance-scenario h4 { font-size: 1rem; letter-spacing: -.02em; }
+.finance-findings h4, .finance-scenario h4 { margin: 0; font-size: 1rem; letter-spacing: -.02em; }
 .finance-findings p, .scenario-options p { margin-block-start: .2rem; font-size: .875rem; color: var(--muted); }
 .finance-findings .ledger-breakdown { margin-block-start: .65rem; }
 .scenario-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }

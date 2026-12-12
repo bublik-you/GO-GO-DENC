@@ -81,6 +81,7 @@ test("WIND compares alternative decisions using temporary manual data at 320px",
   await analysis.getByRole("button", { name: "Получить анализ" }).click();
   const report = analysis.getByRole("region", { name: "Итоги за период" });
   await expect(report).toContainText("По внесённым операциям осталось 750 ₽");
+  await expect(analysis.getByRole("button", { name: "Закрыть" })).toBeInViewport({ ratio: 1 });
   const skip = report.getByRole("region", { name: "Пропустить расход" });
   await expect(skip).toContainText("+1 000,25 ₽");
   const replace = report.getByRole("region", { name: "Выбрать другую цену" });
@@ -95,6 +96,7 @@ test("WIND compares alternative decisions using temporary manual data at 320px",
   const downturn = report.getByRole("region", { name: "Получить меньше дохода" });
   await downturn.getByRole("slider").press("End");
   await expect(downturn).toContainText("−250,25 ₽");
+  await expect(analysis.getByRole("button", { name: "Закрыть" })).toBeInViewport({ ratio: 1 });
   expect(await analysis.evaluate((node) => node.scrollWidth)).toBeLessThanOrEqual(await analysis.evaluate((node) => node.clientWidth) + 1);
   await analysis.getByRole("button", { name: "Закрыть" }).click();
   await expect(chat).toBeVisible();
