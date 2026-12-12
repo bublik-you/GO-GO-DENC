@@ -76,7 +76,7 @@ export function SettingsPanel({ preferences, reduceMotion, mode, onMode, onPrefe
       </section>
       <section className="settings-group settings-privacy">
         <h3><ShieldCheck size={19} aria-hidden="true" /> Конфиденциальность</h3>
-        <p>Прогресс, настройки и ответы по операциям сохраняются в этом браузере. Данные бюджета демонстрационные.</p>
+        <p>Личные операции, прогресс и настройки сохраняются в этом браузере. Таблицы для анализа обрабатываются на устройстве.</p>
       </section>
     </div>
   );

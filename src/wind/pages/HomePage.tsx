@@ -2,9 +2,11 @@ import { useRef } from "react";
 import { Settings2, Wind } from "lucide-react";
 import { SpeechBubble } from "../components/SpeechBubble";
 import { TransactionList } from "../components/TransactionList";
+import { LedgerList } from "../components/finance/LedgerViews";
 import { WindCharacter } from "../components/WindCharacter";
 import { WindLines } from "../components/WindLines";
 import type { Transaction } from "../data/transactions";
+import type { LedgerEntry } from "../data/ledger";
 import { getControlMode, type ControlMode, type WindPreferences } from "../data/wind";
 import type { WindGesture } from "../data/windReactions";
 import type { ActiveWindReaction } from "../hooks/useWindReactions";
@@ -20,9 +22,10 @@ type WindShowcaseProps = {
   motionReduced: boolean;
   onDismiss: (id: number) => void;
   onChat: (initialMessage?: string) => void;
+  onAnalysis: () => void;
 };
 
-function WindShowcase({ mode, reaction, panelOpen, conversationOpen, pageVisible, motionReduced, onDismiss, onChat }: WindShowcaseProps) {
+function WindShowcase({ mode, reaction, panelOpen, conversationOpen, pageVisible, motionReduced, onDismiss, onChat, onAnalysis }: WindShowcaseProps) {
   const avatar = useRef<SVGSVGElement>(null);
   const tone = getControlMode(mode);
   const activity = useWindPerformance(avatar, { reduced: motionReduced, visible: pageVisible, engaged: panelOpen, reacting: Boolean(reaction) });
@@ -53,15 +56,18 @@ function WindShowcase({ mode, reaction, panelOpen, conversationOpen, pageVisible
       </div>
       <SpeechBubble message={reaction?.message ?? tone.lines[0]} tone={tone.label} revision={`${mode}:${reaction?.id ?? 0}`}
         category={reaction?.category} overBudget={reaction?.overBudget} onDismiss={reaction && (() => onDismiss(reaction.id))}
-        onChat={onChat} />
+        onChat={onChat} onAnalysis={onAnalysis} />
     </section>
   );
 }
 
-export function HomePage({ preferences, onSettings, onTransaction, ...showcase }: WindShowcaseProps & {
+export function HomePage({ preferences, onSettings, onTransaction, personalEntries, onEdit, onAdd, ...showcase }: WindShowcaseProps & {
   preferences: WindPreferences;
   onSettings: () => void;
   onTransaction: (transaction: Transaction) => void;
+  personalEntries?: LedgerEntry[];
+  onEdit: (entry: LedgerEntry) => void;
+  onAdd: () => void;
 }) {
   return (
     <div className="home-page">
@@ -76,7 +82,18 @@ export function HomePage({ preferences, onSettings, onTransaction, ...showcase }
           </div>
         </section>
       ) : <WindShowcase {...showcase} />}
-      <TransactionList onOpen={onTransaction} />
+      {personalEntries ? (
+        <section className="transaction-section ledger-history" aria-labelledby="home-ledger-title">
+          <div className="section-heading">
+            <h2 id="home-ledger-title">Мои операции</h2>
+            <button type="button" className="finance-secondary" aria-haspopup="dialog" onClick={onAdd}>Добавить</button>
+          </div>
+          <div className="transaction-scroll" tabIndex={0} role="region" aria-label="Личные операции">
+            {personalEntries.length ? <LedgerList entries={personalEntries} onEdit={onEdit} dialog />
+              : <p className="finance-muted">Операций пока нет.</p>}
+          </div>
+        </section>
+      ) : <TransactionList onOpen={onTransaction} />}
     </div>
   );
 }

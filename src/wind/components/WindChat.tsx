@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Check, Send, X } from "lucide-react";
+import { ChartNoAxesCombined, Check, Send, X } from "lucide-react";
 import { conceptById } from "../../wind-knowledge/catalog";
 import { Sources } from "../../wind-knowledge/components/Sources";
 import type { StudyEntry } from "../../wind-knowledge/components/StudyDialog";
@@ -61,9 +61,10 @@ function PracticeChoices({ exercise, selected, active, onAnswer }: {
   );
 }
 
-export function WindChat({ preferences, mode, context, initialMessage, difficulty, motionReduced, pageVisible, onStudy, onClose }: {
+export function WindChat({ preferences, mode, context, initialMessage, difficulty, motionReduced, pageVisible, onStudy, onClose, onAnalysis, covered }: {
   preferences: WindPreferences; mode: ControlMode; context?: WindChatContext; initialMessage?: string; difficulty: Difficulty;
   motionReduced: boolean; pageVisible: boolean; onStudy: (entry?: StudyEntry) => void; onClose: () => void;
+  onAnalysis: () => void; covered: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<Message[]>([{ from: "wind", text: contextGreeting(context) }]);
@@ -203,7 +204,9 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
   const topic = latest?.conceptIds?.[0];
   return (
     <DialogSheet title="Чат с WIND" label={api && providerAccess ? "Финансовый помощник с ИИ" : "Демонстрационный режим"}
-      className="dialog-sheet--wind-chat" onClose={onClose}>
+      className="dialog-sheet--wind-chat" onClose={onClose} covered={covered}
+      headerAside={<button type="button" className="icon-button chat-analysis" aria-label="Анализ WIND" title="Анализ WIND"
+        aria-haspopup="dialog" onClick={onAnalysis}><ChartNoAxesCombined size={20} aria-hidden="true" /></button>}>
       <div className="wind-chat-top" aria-hidden="true" data-phase={phase}
         onPointerMove={(event) => {
           if (!motionReduced && phase !== "thinking") followWindPointer(avatar.current, event);

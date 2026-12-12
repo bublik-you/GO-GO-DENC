@@ -11,15 +11,19 @@ import { DialogSheet } from "./components/DialogSheet";
 import { SettingsPanel, type SettingsProps } from "./components/SettingsPanel";
 import { TransactionSheet } from "./components/TransactionSheet";
 import { WindChat } from "./components/WindChat";
+import { FinancialAnalysisDialog } from "./components/finance/FinancialAnalysisDialog";
+import { LedgerForm } from "./components/finance/LedgerForm";
 import { overBudgetCategories } from "./data/budget";
+import type { LedgerEntry } from "./data/ledger";
 import { getLearningSummary, getTopicProgress, normalizeDraft, readLearningProgress, readLegacyLearningProgress, type LearningProgress, type Lesson } from "./data/lessons";
 import { readTransactionAnswers, type ExpenseCategory, type Transaction, type TransactionAnswer } from "./data/transactions";
 import { defaultControlMode, defaultPreferences, readControlMode, readWindPreferences, type ControlMode } from "./data/wind";
 import { useLocalStorage } from "./hooks/useLocalStorage";
+import { useLedger } from "./hooks/useLedger";
 import { useReducedMotion } from "./hooks/useReducedMotion";
 import { useWindReactions } from "./hooks/useWindReactions";
 import { usePageVisibility } from "./hooks/useWindPerformance";
-import { BudgetPage } from "./pages/BudgetPage";
+import { BudgetPage, type BudgetView } from "./pages/BudgetPage";
 import { HomePage } from "./pages/HomePage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { TasksPage, type PathArrival } from "./pages/TasksPage";
@@ -27,6 +31,7 @@ import { TasksPage, type PathArrival } from "./pages/TasksPage";
 type Panel =
   | { type: "settings" }
   | { type: "transaction"; transaction: Transaction }
+  | { type: "ledger"; entry?: LedgerEntry }
   | { type: "study"; entry: StudyEntry; revision: number };
 
 const readBoolean = (value: unknown) => value === true;
@@ -35,6 +40,12 @@ export default function App() {
   const [page, setPage] = useState<AppPage>("home");
   const [panel, setPanel] = useState<Panel>();
   const [chat, setChat] = useState<{ context?: WindChatContext; initialMessage?: string }>();
+  const [analysis, setAnalysis] = useState<{ period?: string }>();
+  const ledger = useLedger();
+  const [budgetView, setBudgetView] = useLocalStorage<BudgetView>(
+    "denc.budget.view", () => ledger.entries.length ? "personal" : "demo",
+    (value) => value === "personal" ? "personal" : "demo",
+  );
   const studyRevision = useRef(0);
   const [pathArrival, setPathArrival] = useState<PathArrival>();
   const pathPosition = useRef<number | null>(null);
@@ -49,7 +60,7 @@ export default function App() {
   const [reduceMotion, setReduceMotion] = useLocalStorage("denc.app.reduceMotion", false, readBoolean);
   const motionReduced = useReducedMotion(reduceMotion);
   const pageVisible = usePageVisibility();
-  const reactions = useWindReactions(mode, preferences, page === "home" && !panel && !chat && pageVisible);
+  const reactions = useWindReactions(mode, preferences, page === "home" && !panel && !chat && !analysis && pageVisible);
   const reportedOverruns = useRef(new Set<ExpenseCategory>());
   const visitLogged = useRef(false);
 
@@ -83,7 +94,7 @@ export default function App() {
 
   function navigate(nextPage: AppPage) {
     if (nextPage === page) return;
-    if (nextPage === "budget" && preferences.budgetAlerts && !preferences.assistantOff) {
+    if (nextPage === "budget" && budgetView === "demo" && preferences.budgetAlerts && !preferences.assistantOff) {
       for (const { category } of overBudgetCategories) {
         if (reportedOverruns.current.has(category)) continue;
         reportedOverruns.current.add(category);
@@ -108,6 +119,29 @@ export default function App() {
   const askWind = (initialMessage?: string) => {
     if (!preferences.assistantOff) setChat({ initialMessage });
   };
+  const openAnalysis = (period?: string) => {
+    if (!preferences.assistantOff) setAnalysis({ period });
+  };
+  const addEntry = () => setPanel({ type: "ledger" });
+  const editEntry = (entry: LedgerEntry) => setPanel({ type: "ledger", entry });
+
+  function chooseBudgetView(next: BudgetView) {
+    if (next === "personal" && budgetView === "demo") reactions.clearDemoEvents();
+    setBudgetView(next);
+  }
+
+  function saveEntry(entry: LedgerEntry) {
+    if (!ledger.save(entry)) return false;
+    chooseBudgetView("personal");
+    closePanel();
+    return true;
+  }
+
+  function removeEntry(id: string) {
+    if (!ledger.remove(id)) return false;
+    closePanel();
+    return true;
+  }
 
   function openTransaction(transaction: Transaction) {
     setPanel({ type: "transaction", transaction });
@@ -177,11 +211,14 @@ export default function App() {
         onChat={page !== "home" && !preferences.assistantOff ? () => openChat() : undefined} />
       <main key={page} className="app-view">
         {page === "home" && <HomePage mode={mode} preferences={preferences} reaction={reactions.active}
-          panelOpen={Boolean(panel || chat)} conversationOpen={Boolean(chat)} pageVisible={pageVisible} motionReduced={motionReduced}
+          panelOpen={Boolean(panel || chat || analysis)} conversationOpen={Boolean(chat || analysis)} pageVisible={pageVisible} motionReduced={motionReduced}
           onDismiss={reactions.dismiss} onChat={askWind} onSettings={openSettings}
-          onTransaction={openTransaction} />}
+          onTransaction={openTransaction} onAnalysis={openAnalysis} personalEntries={budgetView === "personal" ? ledger.entries : undefined}
+          onAdd={addEntry} onEdit={editEntry} />}
         {page === "budget" && <BudgetPage mode={mode} preferences={preferences} motionReduced={motionReduced}
-          onGoal={(goal) => openChat({ type: "goal", ...goal })} onTransaction={openTransaction} />}
+          onGoal={(goal) => openChat({ type: "goal", ...goal })} onTransaction={openTransaction} view={budgetView}
+          onView={chooseBudgetView} entries={ledger.entries} onAdd={addEntry} onEdit={editEntry}
+          onAnalysis={preferences.assistantOff ? undefined : openAnalysis} />}
         {page === "tasks" && <TasksPage progress={progress} mode={mode} preferences={preferences}
           motionReduced={motionReduced} chatOpen={Boolean(chat)} onCompleteLesson={completeLesson}
           difficulty={difficulty} onStudy={openStudy} onAttempt={submitExercise} onDraft={saveDraft} arrival={pathArrival} onChat={openChat} position={pathPosition} />}
@@ -197,6 +234,12 @@ export default function App() {
           onStudy={openStudy} covered={Boolean(chat)} onChat={() => openChat({ type: "transaction", transaction: panel.transaction })}
           onClose={closePanel} />
       )}
+      {panel?.type === "ledger" && (
+        <DialogSheet title={panel.entry ? "Редактировать операцию" : "Добавить операцию"} className="dialog-sheet--finance" onClose={closePanel}>
+          <LedgerForm entry={panel.entry} submitLabel={panel.entry ? "Сохранить изменения" : "Сохранить операцию"}
+            onSave={saveEntry} onDelete={panel.entry ? removeEntry : undefined} onCancel={closePanel} />
+        </DialogSheet>
+      )}
       {panel?.type === "study" && (
         <StudyDialog key={panel.revision} entry={panel.entry} difficulty={difficulty} onDifficulty={setDifficulty} onReturnToPath={returnToPath}
           progress={progress} onAttempt={submitExercise} onDraft={saveDraft} motionReduced={motionReduced}
@@ -204,8 +247,11 @@ export default function App() {
       )}
       {chat && !preferences.assistantOff && (
         <WindChat preferences={preferences} mode={mode} context={chat.context} initialMessage={chat.initialMessage} difficulty={difficulty}
-          motionReduced={motionReduced} pageVisible={pageVisible} onStudy={openStudy} onClose={() => setChat(undefined)} />
+          motionReduced={motionReduced} pageVisible={pageVisible} onStudy={openStudy} onClose={() => setChat(undefined)}
+          onAnalysis={openAnalysis} covered={Boolean(analysis)} />
       )}
+      {analysis && !preferences.assistantOff && <FinancialAnalysisDialog entries={ledger.entries} initialPeriod={analysis.period}
+        onClose={() => setAnalysis(undefined)} />}
     </div>
   );
 }
