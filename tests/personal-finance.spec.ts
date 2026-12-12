@@ -14,39 +14,60 @@ async function enterOperation(form: Locator, entry: {
   await form.getByLabel("Комментарий").fill(entry.label);
 }
 
-test("personal operations update the budget, survive reload, and can be edited and removed", async ({ page }) => {
+test("the budget saves several incomes and expenses together, then edits and removes individual entries", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("./");
   await budgetButton(page).click();
 
-  const add = page.getByRole("button", { name: "Добавить операцию" });
+  const add = page.getByRole("button", { name: "Добавить операции", exact: true });
   await add.click();
-  const form = page.getByRole("dialog", { name: "Добавить операцию" });
-  await form.getByRole("button", { name: "Сохранить операцию" }).click();
-  await expect(form.getByRole("alert")).toContainText("Введи сумму больше нуля");
-  await enterOperation(form, { kind: "Доход", amount: "8 000", date: "2026-11-18", category: "Работа", label: "Подработка" });
-  await form.getByRole("button", { name: "Сохранить операцию" }).click();
+  const form = page.getByRole("dialog", { name: "Добавить операции" });
+  const row = (index: number) => form.getByRole("group", { name: "Операция " + index, exact: true });
+  const save = form.getByRole("button", { name: "Сохранить операции" });
+  await enterOperation(row(1), { kind: "Доход", amount: "8 000", date: "2026-11-18", category: "Работа", label: "Подработка" });
+  await form.getByRole("button", { name: "Добавить расход", exact: true }).click();
+  await expect(row(2).getByRole("button", { name: "Расход", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await save.click();
+  await expect(row(2).getByRole("alert")).toContainText("Введи сумму больше нуля");
+  await expect(row(2).getByLabel("Сумма, ₽")).toBeFocused();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("denc.ledger.")))).toEqual([]);
+  await enterOperation(row(2), { kind: "Расход", amount: "2 345,67", date: "2026-12-01", category: "Продукты", label: "Закупка на неделю" });
+  await form.getByRole("button", { name: "Добавить доход", exact: true }).click();
+  await expect(row(3).getByRole("button", { name: "Доход", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await enterOperation(row(3), { kind: "Доход", amount: "1 500", date: "2026-11-20", category: "Другие доходы", label: "Премия" });
+  await form.getByRole("button", { name: "Добавить расход", exact: true }).click();
+  await enterOperation(row(4), { kind: "Расход", amount: "500", date: "2026-12-02", category: "Транспорт", label: "Метро" });
+  await save.click();
   await expect(page.getByRole("button", { name: "Мои операции", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+8 000 ₽");
-
-  await add.click();
-  await enterOperation(form, { kind: "Расход", amount: "2 345,67", date: "2026-12-01", category: "Продукты", label: "Закупка на неделю" });
-  await form.getByRole("button", { name: "Сохранить операцию" }).click();
-  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+5 654,33 ₽");
-  await expect(page.getByRole("progressbar", { name: "Продукты, доля расходов" })).toHaveAttribute("aria-valuetext", "100%");
+  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+6 654,33 ₽");
+  await expect(page.getByRole("progressbar", { name: "Продукты, доля расходов" })).toHaveAttribute("aria-valuetext", "82%");
+  const history = page.getByRole("region", { name: "Личные операции" });
+  await expect(history.getByRole("listitem")).toHaveCount(4);
   await page.getByRole("combobox", { name: "Период", exact: true }).selectOption("2026-12");
-  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("−2 345,67 ₽");
-  await expect(page.getByRole("region", { name: "Личные операции" }).getByText("Подработка")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("−2 845,67 ₽");
+  await expect(history.getByRole("listitem")).toHaveCount(2);
 
   await page.reload();
   await budgetButton(page).click();
-  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+5 654,33 ₽");
-  const history = page.getByRole("region", { name: "Личные операции" });
+  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+6 654,33 ₽");
+  await expect(history.getByRole("listitem")).toHaveCount(4);
   await history.getByRole("button", { name: /Закупка на неделю/ }).click();
   const edit = page.getByRole("dialog", { name: "Редактировать операцию" });
   await edit.getByLabel("Сумма, ₽").fill("2000,01");
-  await edit.getByRole("button", { name: "Сохранить изменения" }).click();
-  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+5 999,99 ₽");
+  const secondTab = await page.context().newPage();
+  await secondTab.goto("./");
+  await budgetButton(secondTab).click();
+  await secondTab.getByRole("region", { name: "Личные операции" }).getByRole("button", { name: /Метро/ }).click();
+  const secondEdit = secondTab.getByRole("dialog", { name: "Редактировать операцию" });
+  await secondEdit.getByLabel("Комментарий").fill("Метро и автобус");
+  await Promise.all([
+    edit.getByRole("button", { name: "Сохранить изменения" }).click(),
+    secondEdit.getByRole("button", { name: "Сохранить изменения" }).click(),
+  ]);
+  await expect(history.getByRole("button", { name: /Метро и автобус/ })).toBeVisible();
+  await expect(secondTab.getByRole("region", { name: "Личный бюджет" })).toContainText("+6 999,99 ₽");
+  await secondTab.close();
+  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+6 999,99 ₽");
 
   await history.getByRole("button", { name: /Закупка на неделю/ }).click();
   await edit.getByRole("button", { name: "Удалить операцию" }).click();
@@ -55,7 +76,8 @@ test("personal operations update the budget, survive reload, and can be edited a
   await edit.getByRole("button", { name: "Удалить операцию" }).click();
   await edit.getByRole("button", { name: "Удалить", exact: true }).click();
   await expect(history.getByText("Закупка на неделю")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+8 000 ₽");
+  await expect(history.getByRole("listitem")).toHaveCount(3);
+  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+9 000 ₽");
   await page.getByRole("button", { name: "Демо", exact: true }).click();
   await expect(page.getByRole("region", { name: "Доступный бюджет" })).toBeVisible();
   await page.getByRole("button", { name: "Мои операции", exact: true }).click();
@@ -63,30 +85,66 @@ test("personal operations update the budget, survive reload, and can be edited a
   const analysis = page.getByRole("dialog", { name: "Анализ WIND" });
   await expect(analysis.getByRole("button", { name: "Мои операции" })).toHaveAttribute("aria-pressed", "true");
   await analysis.getByRole("button", { name: "Получить анализ" }).click();
-  await expect(analysis.getByRole("region", { name: "Итоги за период" })).toContainText("По внесённым операциям осталось 8 000 ₽");
+  await expect(analysis.getByRole("region", { name: "Итоги за период" })).toContainText("По внесённым операциям осталось 9 000 ₽");
 });
 
-test("WIND compares alternative decisions using temporary manual data at 320px", async ({ page }) => {
+test("previously saved individual operations remain editable", async ({ page }) => {
+  await page.goto("./");
+  await page.evaluate(() => {
+    localStorage.setItem("denc.ledger.entry.previous", JSON.stringify({
+      id: "previous", kind: "income", cents: 80_000, date: "2026-11-18", category: "salary", description: "Прежняя запись",
+    }));
+  });
+  await page.reload();
+  await budgetButton(page).click();
+  await page.getByRole("button", { name: "Мои операции", exact: true }).click();
+  const history = page.getByRole("region", { name: "Личные операции" });
+  await history.getByRole("button", { name: /Прежняя запись/ }).click();
+  const editor = page.getByRole("dialog", { name: "Редактировать операцию" });
+  await editor.getByLabel("Сумма, ₽").fill("900,50");
+  await editor.getByRole("button", { name: "Сохранить изменения" }).click();
+  await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+900,50 ₽");
+  await expect(history.getByRole("listitem")).toHaveCount(1);
+});
+
+test("WIND analyzes multiple manually entered incomes and expenses in one step at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("./");
   await page.getByRole("button", { name: "Написать WIND" }).click();
   const chat = page.getByRole("dialog", { name: "Чат с WIND" });
   await chat.getByRole("button", { name: "Анализ WIND", exact: true }).click();
   const analysis = page.getByRole("dialog", { name: "Анализ WIND" });
-  await expect(analysis.getByRole("button", { name: "Получить анализ" })).toBeDisabled();
-  await enterOperation(analysis, { kind: "Доход", amount: "1000,25", date: "2026-11-18", category: "Подработка", label: "Оплата заказа" });
-  await analysis.getByRole("button", { name: "Добавить в анализ" }).click();
-  await enterOperation(analysis, { kind: "Расход", amount: "250,25", date: "2026-11-19", category: "Покупки", label: "Книга" });
-  await analysis.getByRole("button", { name: "Добавить в анализ" }).click();
-  await analysis.getByRole("button", { name: "Получить анализ" }).click();
+  const row = (index: number) => analysis.getByRole("group", { name: "Операция " + index, exact: true });
+  const analyze = analysis.getByRole("button", { name: "Получить анализ" });
+  await expect(analyze).toBeDisabled();
+  await enterOperation(row(1), { kind: "Доход", amount: "1000,25", date: "2026-11-18", category: "Подработка", label: "Оплата заказа" });
+  await analysis.getByRole("button", { name: "Добавить расход", exact: true }).click();
+  await enterOperation(row(2), { kind: "Расход", amount: "250,25", date: "2026-11-19", category: "Покупки", label: "Книга" });
+  await analysis.getByRole("button", { name: "Добавить доход", exact: true }).click();
+  await enterOperation(row(3), { kind: "Доход", amount: "500", date: "2026-12-01", category: "Подарки", label: "Подарок" });
+  await analysis.getByRole("button", { name: "Добавить расход", exact: true }).click();
+  await enterOperation(row(4), { kind: "Расход", amount: "100", date: "2026-12-02", category: "Кафе и рестораны", label: "Обед" });
+  await analysis.getByRole("button", { name: "Добавить расход", exact: true }).click();
+  await row(5).getByRole("button", { name: "Убрать строку 5" }).click();
+  await analysis.getByRole("button", { name: "Из файла", exact: true }).click();
+  await analysis.getByRole("button", { name: "Вручную", exact: true }).click();
+  await expect(row(4).getByLabel("Сумма, ₽")).toHaveValue("100");
+  const period = analysis.getByRole("combobox", { name: "Период" });
+  await period.selectOption("2026-11");
+  await analyze.click();
   const report = analysis.getByRole("region", { name: "Итоги за период" });
   await expect(report).toContainText("По внесённым операциям осталось 750 ₽");
+  await period.selectOption("");
+  await expect(report).toHaveCount(0);
+  await analyze.click();
+  await expect(report).toContainText("Операций 4");
+  await expect(report).toContainText("По внесённым операциям осталось 1 150 ₽");
   await expect(analysis.getByRole("button", { name: "Закрыть" })).toBeInViewport({ ratio: 1 });
   const skip = report.getByRole("region", { name: "Пропустить расход" });
-  await expect(skip).toContainText("+1 000,25 ₽");
+  await expect(skip).toContainText("+1 400,25 ₽");
   const replace = report.getByRole("region", { name: "Выбрать другую цену" });
   await replace.getByLabel("Цена альтернативы, ₽").fill("175");
-  await expect(replace).toContainText("+825,25 ₽");
+  await expect(replace).toContainText("+1 225,25 ₽");
   await expect(replace).toContainText("+75,25 ₽");
   await replace.getByLabel("Цена альтернативы, ₽").fill("300");
   await expect(replace).toContainText("−49,75 ₽");
@@ -95,7 +153,7 @@ test("WIND compares alternative decisions using temporary manual data at 320px",
   await expect(category).toContainText("+250,25 ₽");
   const downturn = report.getByRole("region", { name: "Получить меньше дохода" });
   await downturn.getByRole("slider").press("End");
-  await expect(downturn).toContainText("−250,25 ₽");
+  await expect(downturn).toContainText("−350,25 ₽");
   await expect(analysis.getByRole("button", { name: "Закрыть" })).toBeInViewport({ ratio: 1 });
   expect(await analysis.evaluate((node) => node.scrollWidth)).toBeLessThanOrEqual(await analysis.evaluate((node) => node.clientWidth) + 1);
   await analysis.getByRole("button", { name: "Закрыть" }).click();

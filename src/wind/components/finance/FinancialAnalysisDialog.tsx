@@ -4,7 +4,7 @@ import { sortLedger, type LedgerEntry } from "../../data/ledger";
 import { readLedgerFile, type ImportedTable } from "../../data/ledgerImport";
 import { DialogSheet } from "../DialogSheet";
 import { FinancialReport } from "./FinancialReport";
-import { LedgerForm } from "./LedgerForm";
+import { LedgerBatchForm } from "./LedgerForm";
 import { LedgerList, LedgerPeriod } from "./LedgerViews";
 
 const sources = { ledger: "Мои операции", manual: "Вручную", file: "Из файла" } as const;
@@ -17,8 +17,6 @@ export function FinancialAnalysisDialog({ entries, initialPeriod, onClose }: {
 }) {
   const [source, setSource] = useState<Source>(entries.length ? "ledger" : "manual");
   const [period, setPeriod] = useState(initialPeriod ?? "");
-  const [manual, setManual] = useState<LedgerEntry[]>([]);
-  const [editing, setEditing] = useState<LedgerEntry>();
   const [file, setFile] = useState<ImportState>();
   const [sheet, setSheet] = useState(0);
   const [report, setReport] = useState<{ entries: LedgerEntry[]; revision: number }>();
@@ -26,7 +24,7 @@ export function FinancialAnalysisDialog({ entries, initialPeriod, onClose }: {
   const reportRevision = useRef(0);
   const reportRef = useRef<HTMLElement>(null);
   const table = file?.tables?.[sheet];
-  const available = source === "ledger" ? entries : source === "manual" ? manual : table?.entries ?? [];
+  const available = source === "ledger" ? entries : table?.entries ?? [];
   const month = available.some(({ date }) => date.startsWith(period)) ? period : "";
   const selected = month ? available.filter(({ date }) => date.startsWith(month)) : available;
 
@@ -62,17 +60,13 @@ export function FinancialAnalysisDialog({ entries, initialPeriod, onClose }: {
     }
   }
 
-  function saveEntry(entry: LedgerEntry) {
-    setManual((existing) => sortLedger([entry, ...existing.filter(({ id }) => id !== entry.id)]));
-    setEditing(undefined);
+  function choosePeriod(value: string) {
+    setPeriod(value);
     setReport(undefined);
-    return true;
   }
 
-  function removeEntry(id: string) {
-    setManual((existing) => existing.filter((entry) => entry.id !== id));
-    setEditing(undefined);
-    setReport(undefined);
+  function showReport(records: LedgerEntry[]) {
+    setReport({ entries: sortLedger([...records]), revision: ++reportRevision.current });
     return true;
   }
 
@@ -90,17 +84,10 @@ export function FinancialAnalysisDialog({ entries, initialPeriod, onClose }: {
             ? "WIND возьмёт записи из твоего бюджета за выбранный период."
             : "Личных операций в бюджете пока нет. Введи суммы вручную или выбери файл."}</p>
         )}
-        {source === "manual" && (
-          <div className="finance-source-card">
-            <h3>{editing ? "Редактировать строку" : "Ввести операцию для анализа"}</h3>
-            <LedgerForm key={editing?.id ?? "new"} entry={editing} submitLabel={editing ? "Сохранить строку" : "Добавить в анализ"}
-              onSave={saveEntry} onDelete={editing ? removeEntry : undefined} onCancel={editing ? () => setEditing(undefined) : undefined} />
-            {manual.length > 0 && <>
-              <p className="finance-muted" role="status">В анализе операций {manual.length}</p>
-              <div className="finance-preview"><LedgerList entries={manual} onEdit={setEditing} /></div>
-            </>}
-          </div>
-        )}
+        <div hidden={source !== "manual"}>
+          <LedgerBatchForm onSave={showReport} onChange={() => setReport(undefined)}
+            analysisPeriod={{ value: period, onChange: choosePeriod }} />
+        </div>
         {source === "file" && (
           <div className="finance-source-card">
             <label className="finance-field finance-file">
@@ -138,13 +125,12 @@ export function FinancialAnalysisDialog({ entries, initialPeriod, onClose }: {
             </>}
           </div>
         )}
-        <div className="finance-analysis-actions">
-          <LedgerPeriod entries={available} value={month} onChange={(value) => { setPeriod(value); setReport(undefined); }} />
-          <button type="button" className="primary-button" disabled={!selected.length || Boolean(source === "manual" && editing)}
-            onClick={() => setReport({ entries: selected, revision: ++reportRevision.current })}>
+        {source !== "manual" && <div className="finance-analysis-actions">
+          <LedgerPeriod entries={available} value={month} onChange={choosePeriod} />
+          <button type="button" className="primary-button" disabled={!selected.length} onClick={() => showReport(selected)}>
             <ChartNoAxesCombined size={19} aria-hidden="true" /> Получить анализ
           </button>
-        </div>
+        </div>}
         {report && <FinancialReport key={report.revision} entries={report.entries} focusRef={reportRef} />}
       </div>
     </DialogSheet>
