@@ -12,7 +12,7 @@ import { SettingsPanel, type SettingsProps } from "./components/SettingsPanel";
 import { TransactionSheet } from "./components/TransactionSheet";
 import { WindChat } from "./components/WindChat";
 import { FinancialAnalysisDialog } from "./components/finance/FinancialAnalysisDialog";
-import { LedgerForm } from "./components/finance/LedgerForm";
+import { LedgerBatchForm, LedgerEditForm } from "./components/finance/LedgerForm";
 import { overBudgetCategories } from "./data/budget";
 import type { LedgerEntry } from "./data/ledger";
 import { getLearningSummary, getTopicProgress, normalizeDraft, readLearningProgress, readLegacyLearningProgress, type LearningProgress, type Lesson } from "./data/lessons";
@@ -130,16 +130,16 @@ export default function App() {
     setBudgetView(next);
   }
 
-  function saveEntry(entry: LedgerEntry) {
-    if (!ledger.save(entry)) return false;
+  function saveEntries(entries: LedgerEntry[]) {
+    if (!ledger.addBatch(entries)) return false;
     chooseBudgetView("personal");
     closePanel();
     return true;
   }
 
-  function removeEntry(id: string) {
-    if (!ledger.remove(id)) return false;
-    closePanel();
+  async function finishEntryChange(operation: Promise<boolean>) {
+    if (!await operation) return false;
+    setPanel((current) => current === panel ? undefined : current);
     return true;
   }
 
@@ -235,9 +235,11 @@ export default function App() {
           onClose={closePanel} />
       )}
       {panel?.type === "ledger" && (
-        <DialogSheet title={panel.entry ? "Редактировать операцию" : "Добавить операцию"} className="dialog-sheet--finance" onClose={closePanel}>
-          <LedgerForm entry={panel.entry} submitLabel={panel.entry ? "Сохранить изменения" : "Сохранить операцию"}
-            onSave={saveEntry} onDelete={panel.entry ? removeEntry : undefined} onCancel={closePanel} />
+        <DialogSheet title={panel.entry ? "Редактировать операцию" : "Добавить операции"} className="dialog-sheet--finance" onClose={closePanel}>
+          {panel.entry
+            ? <LedgerEditForm entry={panel.entry} onSave={(entry) => finishEntryChange(ledger.update(entry))}
+              onDelete={(id) => finishEntryChange(ledger.remove(id))} onCancel={closePanel} />
+            : <LedgerBatchForm onSave={saveEntries} onCancel={closePanel} />}
         </DialogSheet>
       )}
       {panel?.type === "study" && (

@@ -150,7 +150,7 @@ export function BudgetPage({ view, onView, entries, onAdd, onEdit, onAnalysis, .
           <button type="button" aria-pressed={view === "demo"} onClick={() => onView("demo")}>Демо</button>
         </div>
         <button className="primary-button" type="button" aria-haspopup="dialog" onClick={onAdd}>
-          <Plus size={19} aria-hidden="true" /> Добавить операцию
+          <Plus size={19} aria-hidden="true" /> Добавить операции
         </button>
       </div>
       {view === "personal"
