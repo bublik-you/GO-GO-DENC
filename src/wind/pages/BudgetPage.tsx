@@ -1,30 +1,81 @@
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, CircleAlert, Headphones, Luggage, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChartNoAxesCombined, CircleAlert, Headphones, Luggage, Plus, Wallet } from "lucide-react";
 import { BudgetChart } from "../components/BudgetChart";
+import { LedgerList, LedgerPeriod, LedgerTotals, SpendingBreakdown } from "../components/finance/LedgerViews";
 import { TransactionList } from "../components/TransactionList";
 import { WindCharacter } from "../components/WindCharacter";
 import { budget, goals, overBudgetCategories } from "../data/budget";
+import { formatDelta, summarizeLedger, type LedgerEntry } from "../data/ledger";
 import { formatRubles, type Transaction } from "../data/transactions";
 import { windMessages, type ControlMode, type WindPreferences } from "../data/wind";
 import { reactionFor } from "../data/windReactions";
 
 const goalIcons = { headphones: Headphones, trip: Luggage };
 
-export function BudgetPage({ preferences, mode, motionReduced, onGoal, onTransaction }: {
+export type BudgetView = "personal" | "demo";
+
+function PersonalBudget({ entries, onEdit, onAnalysis }: {
+  entries: LedgerEntry[]; onEdit: (entry: LedgerEntry) => void; onAnalysis?: (month: string) => void;
+}) {
+  const [period, setPeriod] = useState("");
+  const month = entries.some(({ date }) => date.startsWith(period)) ? period : "";
+  const selected = month ? entries.filter(({ date }) => date.startsWith(month)) : entries;
+  const summary = summarizeLedger(selected);
+  return (
+    <>
+      <section className="budget-overview ledger-overview" aria-label="Личный бюджет">
+        <div className="budget-wallet"><Wallet size={26} aria-hidden="true" /></div>
+        <p>Разница по записям</p>
+        <strong>{formatDelta(summary.balance)}</strong>
+      </section>
+      {entries.length > 0 ? <>
+        <div className="ledger-period-bar">
+          <LedgerPeriod entries={entries} value={month} onChange={setPeriod} />
+          {onAnalysis && <button className="finance-secondary finance-dark-button" type="button" aria-haspopup="dialog"
+            onClick={() => onAnalysis(month)}><ChartNoAxesCombined size={18} aria-hidden="true" /> Анализ WIND</button>}
+        </div>
+        <LedgerTotals summary={summary} />
+        <div className="ledger-dashboard">
+          <section className="transaction-section ledger-history" aria-labelledby="ledger-history-title">
+            <div className="section-heading">
+              <h2 id="ledger-history-title">История операций</h2>
+              <span className="demo-label">Всего {selected.length}</span>
+            </div>
+            <div className="transaction-scroll" tabIndex={0} role="region" aria-label="Личные операции">
+              <LedgerList entries={selected} onEdit={onEdit} dialog />
+            </div>
+          </section>
+          <section className="content-card ledger-spending" aria-label="Личные расходы по категориям">
+            <h2>Куда ушли деньги</h2>
+            <SpendingBreakdown summary={summary} />
+          </section>
+        </div>
+      </> : (
+        <section className="content-card ledger-empty" aria-label="Личные операции">
+          <h2>Операций пока нет</h2>
+          <p>Добавь доход или расход. Здесь появятся история и итоги.</p>
+          {onAnalysis && <button className="finance-secondary" type="button" aria-haspopup="dialog" onClick={() => onAnalysis("")}>
+            <ChartNoAxesCombined size={18} aria-hidden="true" /> Анализ WIND
+          </button>}
+        </section>
+      )}
+    </>
+  );
+}
+
+type DemoBudgetProps = {
   preferences: WindPreferences; mode: ControlMode; motionReduced: boolean; onGoal: (goal: typeof goals[number]) => void;
   onTransaction: (transaction: Transaction) => void;
-}) {
+};
+
+function DemoBudget({ preferences, mode, motionReduced, onGoal, onTransaction }: DemoBudgetProps) {
   const [goalId, setGoalId] = useState<string>();
   const selectedGoal = goals.find(({ id }) => id === goalId);
   const reaction = selectedGoal && reactionFor({ type: "goal", ...selectedGoal }, mode, preferences);
   const subscriptions = overBudgetCategories.find(({ category }) => category === "subscriptions");
 
   return (
-    <div className="app-page budget-page">
-      <div className="page-heading">
-        <h1>Бюджет</h1>
-        <span className="demo-label">{budget.month} · Демо</span>
-      </div>
+    <>
       <section className="budget-overview" aria-label="Доступный бюджет">
         <div className="budget-wallet"><Wallet size={26} aria-hidden="true" /></div>
         <p>Доступные деньги</p>
@@ -79,6 +130,32 @@ export function BudgetPage({ preferences, mode, motionReduced, onGoal, onTransac
         </section>
       </div>
       <TransactionList onOpen={onTransaction} />
+    </>
+  );
+}
+
+export function BudgetPage({ view, onView, entries, onAdd, onEdit, onAnalysis, ...demo }: DemoBudgetProps & {
+  view: BudgetView; onView: (view: BudgetView) => void; entries: LedgerEntry[];
+  onAdd: () => void; onEdit: (entry: LedgerEntry) => void; onAnalysis?: (month: string) => void;
+}) {
+  return (
+    <div className="app-page budget-page">
+      <div className="page-heading">
+        <h1>Бюджет</h1>
+        {view === "demo" && <span className="demo-label">{budget.month} · Демо</span>}
+      </div>
+      <div className="ledger-toolbar">
+        <div className="finance-switch" role="group" aria-label="Вид бюджета">
+          <button type="button" aria-pressed={view === "personal"} onClick={() => onView("personal")}>Мои операции</button>
+          <button type="button" aria-pressed={view === "demo"} onClick={() => onView("demo")}>Демо</button>
+        </div>
+        <button className="primary-button" type="button" aria-haspopup="dialog" onClick={onAdd}>
+          <Plus size={19} aria-hidden="true" /> Добавить операцию
+        </button>
+      </div>
+      {view === "personal"
+        ? <PersonalBudget entries={entries} onEdit={onEdit} onAnalysis={onAnalysis} />
+        : <DemoBudget {...demo} />}
     </div>
   );
 }

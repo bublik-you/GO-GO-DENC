@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Send, X } from "lucide-react";
+import { ChartNoAxesCombined, Send, X } from "lucide-react";
 import { windTextLimit } from "../behavior/windConversation.mjs";
 import { transactionCategories, type ExpenseCategory } from "../data/transactions";
 
-export function SpeechBubble({ message, tone, revision, category, overBudget, onDismiss, onChat }: {
+export function SpeechBubble({ message, tone, revision, category, overBudget, onDismiss, onChat, onAnalysis }: {
   message: string; tone: string; revision: string; category?: ExpenseCategory; overBudget?: boolean;
-  onDismiss?: () => void; onChat: (initialMessage?: string) => void;
+  onDismiss?: () => void; onChat: (initialMessage?: string) => void; onAnalysis: () => void;
 }) {
   const [draft, setDraft] = useState("");
   return (
@@ -27,6 +27,9 @@ export function SpeechBubble({ message, tone, revision, category, overBudget, on
         <input id="wind-question" value={draft} maxLength={windTextLimit} placeholder="Спросить WIND о финансах…"
           autoComplete="off" onChange={(event) => setDraft(event.target.value)} />
         <button className="speech-action" type="submit" aria-label="Написать WIND" aria-haspopup="dialog"><Send size={19} aria-hidden="true" /></button>
+        <button className="finance-secondary speech-analysis" type="button" aria-label="Анализ WIND" aria-haspopup="dialog" onClick={onAnalysis}>
+          <ChartNoAxesCombined size={17} aria-hidden="true" /> Анализ
+        </button>
       </form>
     </div>
   );

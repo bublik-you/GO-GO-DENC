@@ -11,6 +11,7 @@ import "./styles/path.css";
 import "../wind-knowledge/knowledge.css";
 import "../wind-knowledge/tasks.css";
 import "./styles/alive.css";
+import "./styles/finance.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -3,6 +3,7 @@ import { reactionDuration, reactionFor, windEventKey, type WindEvent, type WindR
 import type { ControlMode, WindPreferences } from "../data/wind";
 
 type Pending = { id: number; key: string; event: WindEvent; receivedAt: number };
+const demoEventTypes = new Set(["budget", "income", "purchase", "goal"]);
 
 export type ActiveWindReaction = WindReaction & { id: number };
 
@@ -58,6 +59,7 @@ export function useWindReactions(mode: ControlMode, preferences: WindPreferences
 
   return {
     active: visible ? active : undefined, enqueue, clearPurchase,
+    clearDemoEvents: () => setPending((queue) => queue.filter(({ event }) => !demoEventTypes.has(event.type))),
     dismiss: (id: number) => setPending((queue) => queue.filter((entry) => entry.id !== id)),
   };
 }
