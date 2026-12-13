@@ -7,13 +7,14 @@ import { SkillTree } from "../components/path/SkillTree";
 import { getLearningSummary, type LearningProgress } from "../data/lessons";
 import { blocksFor, pathOf } from "../data/adaptivePath";
 import { goals } from "../data/budget";
-import { getLearningLevel, profile } from "../data/profile";
+import { getLearningLevel } from "../data/profile";
 import { formatRubles } from "../data/transactions";
 
 const formatDate = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" });
 
-export function ProfilePage({ progress, settings, onStudy, onBudget }: {
-  progress: LearningProgress; settings: SettingsProps; onStudy: (entry?: StudyEntry) => void; onBudget: () => void;
+export function ProfilePage({ progress, settings, demoBudget, onStudy, onBudget }: {
+  progress: LearningProgress; settings: SettingsProps; demoBudget: boolean;
+  onStudy: (entry?: StudyEntry) => void; onBudget: () => void;
 }) {
   const { xp, achievements } = getLearningSummary(progress);
   const { level, next, value, range } = getLearningLevel(xp);
@@ -27,12 +28,11 @@ export function ProfilePage({ progress, settings, onStudy, onBudget }: {
     <div className="app-page profile-page">
       <div className="page-heading">
         <h1>Профиль</h1>
-        <span className="demo-label">Демо-профиль</span>
       </div>
-      <section className="profile-banner" aria-label="Демонстрационный пользователь">
+      <section className="profile-banner" aria-labelledby="profile-name">
         <span className="profile-avatar"><UserRound size={42} strokeWidth={2.2} aria-hidden="true" /></span>
         <div className="profile-identity">
-          <h2>{profile.name}</h2>
+          <h2 id="profile-name">Мой профиль</h2>
           <p>Уровень {level}</p>
         </div>
         <div className="profile-xp">{xp} <span>XP</span></div>
@@ -75,20 +75,20 @@ export function ProfilePage({ progress, settings, onStudy, onBudget }: {
           </section>
           <section className="content-card">
             <h2>Достижения</h2>
-            <ul className="achievement-list">
+            {achievements.length ? <ul className="achievement-list">
               {achievements.map(({ id, title, description }) => {
                 const Icon = id === "first" ? Trophy : Medal;
                 return <li key={id}><span><Icon size={23} aria-hidden="true" /></span><div><strong>{title}</strong><p>{description}</p></div></li>;
               })}
-            </ul>
+            </ul> : <p className="finance-muted">Здесь появятся награды за пройденные задания.</p>}
           </section>
-          <section className="content-card">
-            <h2>Финансовые цели</h2>
+          {demoBudget && <section className="content-card">
+            <h2>Учебные цели</h2>
             <ul className="goal-list">{goals.map(({ id, name, saved, target }) => (
               <li key={id}><strong>{name}</strong><progress value={saved} max={target} aria-label={name} /><span>{formatRubles(saved)} из {formatRubles(target)}</span></li>
             ))}</ul>
             <button type="button" className="knowledge-link-button" onClick={onBudget}>Открыть бюджет</button>
-          </section>
+          </section>}
         </div>
         <section className="content-card profile-settings">
           <h2>Настройки</h2>

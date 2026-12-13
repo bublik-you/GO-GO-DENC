@@ -1,4 +1,4 @@
-import { profile } from "./profile";
+import { learningAchievements, legacyStartingXP } from "./profile";
 import { exerciseById, exercisesByTopic, scenarioById } from "../../wind-knowledge/catalog";
 import { readTaskDraft, type TaskDraft } from "../../wind-knowledge/taskState.mjs";
 import { readTraining, type Training } from "../../wind-knowledge/training";
@@ -49,7 +49,13 @@ export const topics = {
 } satisfies Record<string, Topic>;
 
 export type TopicId = keyof typeof topics;
-export type LearningProgress = { completed: string[]; training: Training; drafts: Record<string, TaskDraft | undefined>; path?: AdaptivePath };
+export type LearningProgress = {
+  startingXP: 0 | typeof legacyStartingXP;
+  completed: string[];
+  training: Training;
+  drafts: Record<string, TaskDraft | undefined>;
+  path?: AdaptivePath;
+};
 export type TopicStatus = "complete" | "available" | "locked";
 export const topicIds = Object.keys(topics) as TopicId[];
 
@@ -62,22 +68,27 @@ export function normalizeDraft(id: string, value: unknown): TaskDraft | undefine
   if (typeof value === "number" && lesson?.answers.includes(value)) return value;
 }
 
-export function readLegacyLearningProgress(): LearningProgress {
+export function readInitialLearningProgress(): LearningProgress {
+  let startingXP: LearningProgress["startingXP"] = 0;
   let finishedHabits = false;
   try {
+    // The presentation also stores the seasonal setting and can be visited independently.
+    const visited = Object.keys(window.localStorage).some((key) => key.startsWith("denc.") && key !== "denc.app.christmasMode");
+    if (visited) startingXP = legacyStartingXP;
     finishedHabits = window.localStorage.getItem("denc.lessons.habits") === "true";
   } catch {
-    // The demo topic is still available when storage is blocked.
+    // Start with an empty profile when browser storage is unavailable.
   }
-  return readLearningProgress({ completed: finishedHabits ? ["habits"] : [] });
+  return readLearningProgress({ startingXP, completed: finishedHabits ? ["habits"] : [] });
 }
 
 export function readLearningProgress(value: unknown): LearningProgress {
   const stored = value as Partial<LearningProgress> | undefined;
-  if (!Array.isArray(stored?.completed)) return readLegacyLearningProgress();
+  if (!Array.isArray(stored?.completed)) return readInitialLearningProgress();
+  const startingXP = stored.startingXP === 0 ? 0 : legacyStartingXP;
   const complete = new Set(stored.completed);
   const training = readTraining(stored.training);
-  const previous = allLessons.filter(({ id, initial }) => initial || complete.has(id)).map(({ id }) => id);
+  const previous = allLessons.filter(({ id, initial }) => complete.has(id) || startingXP > 0 && initial).map(({ id }) => id);
   const knowledge = [...exerciseById.keys()].filter((id) => complete.has(id) || (training.results[id]?.correct ?? 0) > 0);
   const drafts: LearningProgress["drafts"] = {};
   if (stored.drafts && typeof stored.drafts === "object") {
@@ -87,12 +98,13 @@ export function readLearningProgress(value: unknown): LearningProgress {
     }
   }
   const completed = [...previous, ...knowledge];
-  return { completed, training, drafts,
+  return { startingXP, completed, training, drafts,
     path: stored.path ? readAdaptivePath(stored.path) : migrateAdaptivePath(completed, training.results) };
 }
 
 export function getTopicProgress(id: TopicId, progress: LearningProgress) {
-  const lessons: readonly Lesson[] = topics[id].lessons;
+  const legacy: readonly Lesson[] = topics[id].lessons;
+  const lessons = legacy.filter((lesson) => lesson.exercise || progress.completed.includes(lesson.id));
   const finished = lessons.filter((lesson) => progress.completed.includes(lesson.id)).length;
   const next = lessons.find((lesson) => lesson.exercise && !progress.completed.includes(lesson.id));
   const program = exercisesByTopic[id];
@@ -113,9 +125,10 @@ export function getLearningSummary(progress: LearningProgress) {
   const topicProgress = topicIds.map((id) => ({ id, ...getTopicProgress(id, progress) }));
   const nextTopic = (topicProgress.find(({ next }) => next) ?? topicProgress.find(({ nextExercise }) => nextExercise))?.id;
   const xp = progress.completed.reduce((total, id) => total
-    + (exerciseById.get(id)?.reward ?? allLessons.find((lesson) => lesson.id === id)?.reward ?? 0), profile.xp + (progress.path?.extraXP ?? 0));
+    + (exerciseById.get(id)?.reward ?? allLessons.find((lesson) => lesson.id === id)?.reward ?? 0), progress.startingXP + (progress.path?.extraXP ?? 0));
+  const started = progress.completed.length > 0 || (progress.path?.history.length ?? 0) > 0;
   const achievements = [
-    ...profile.achievements.filter(({ lesson }) => progress.completed.includes(lesson)),
+    ...learningAchievements.filter(({ id, lesson }) => id === "first" ? started : progress.completed.includes(lesson)),
     ...topicProgress.filter(({ mastered }) => mastered).map(({ id }) => ({
       id: `program-${id}`, title: topics[id].name, description: "Выполнены все задания темы",
     })),

@@ -119,7 +119,7 @@ test("attempts explain mistakes, guide the next lesson and schedule review witho
   await expect(answer).toBeDisabled();
   await exercise.getByRole("button", { name: "Закрыть" }).click();
   await dialog.getByRole("button", { name: "Закрыть" }).click();
-  await expect(page.locator(".profile-xp")).toHaveText("250 XP");
+  await expect(page.locator(".profile-xp")).toHaveText("10 XP");
   await expect(page.getByRole("list", { name: "Навыки по темам" })).toContainText("Попыток 3");
   await page.reload();
   await startStudy(page);
@@ -135,13 +135,16 @@ test("attempts explain mistakes, guide the next lesson and schedule review witho
   await expect(feedback).toContainText("Повторение записано");
   await exercise.getByRole("button", { name: "Закрыть" }).click();
   await dialog.getByRole("button", { name: "Закрыть" }).click();
-  await expect(page.locator(".profile-xp")).toHaveText("250 XP");
+  await expect(page.locator(".profile-xp")).toHaveText("10 XP");
   await expect(page.getByRole("list", { name: "Навыки по темам" })).toContainText("Попыток 4");
 });
 
 test("the discount follow-up, sourced chat and book mentor lead into the curriculum", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
+  await nav(page, "Бюджет").click();
+  await page.getByRole("button", { name: "Демо", exact: true }).click();
+  await nav(page, "WIND").click();
   await page.getByRole("button", { name: /Маркетплейс/ }).click();
   const details = page.getByRole("dialog", { name: "Маркетплейс" });
   await details.getByRole("button", { name: "Нет, купил спонтанно" }).click();

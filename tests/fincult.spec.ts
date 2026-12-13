@@ -58,7 +58,7 @@ test("an article exercise uses its original link and retains its draft and one X
   await expect(answer).toBeChecked();
   await lesson.getByRole("button", { name: "Проверить ответ" }).click();
   await expect(lesson.getByRole("status")).toContainText("Верно · +7 XP");
-  await expect(lesson.locator(".task-total-xp")).toHaveText("247 XP");
+  await expect(lesson.locator(".task-total-xp")).toHaveText("7 XP");
   await lesson.getByRole("button", { name: "К списку заданий" }).click();
   await page.context().setOffline(false);
   await page.reload();
@@ -67,5 +67,5 @@ test("an article exercise uses its original link and retains its draft and one X
   await answer.check();
   await lesson.getByRole("button", { name: "Проверить ответ" }).click();
   await expect(lesson.getByRole("status")).toContainText("Повторение записано");
-  await expect(lesson.locator(".task-total-xp")).toHaveText("247 XP");
+  await expect(lesson.locator(".task-total-xp")).toHaveText("7 XP");
 });
