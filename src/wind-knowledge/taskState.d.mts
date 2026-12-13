@@ -2,7 +2,8 @@ import type { Activity, Scenario } from "./types";
 
 export type TaskStatus = "available" | "in-progress" | "complete" | "locked";
 export type StoryDraft = { choices: number[]; balance: string };
-export type TaskDraft = number | string | (number | null)[] | string[] | StoryDraft;
+export type ReflectionDraft = { text: string; reviewed: boolean; criteria: number[] };
+export type TaskDraft = number | string | (number | null)[] | string[] | StoryDraft | ReflectionDraft;
 export type Stages = { done: number; total: number };
 
 export function taskStatus(completed: boolean, started: boolean, locked?: boolean): TaskStatus;

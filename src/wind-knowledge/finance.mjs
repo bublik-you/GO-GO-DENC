@@ -59,6 +59,12 @@ export function checkActivity(activity, answer) {
     case "dialogue":
       if (!Array.isArray(answer) || answer.length !== 2 || !answer.every(Number.isInteger)) return null;
       return answer[0] === activity.correct && answer[1] === activity.followUp.correct;
+    case "multiple":
+      if (!Array.isArray(answer) || !answer.length || !answer.every(Number.isInteger)) return null;
+      return answer.length === activity.correct.length && activity.correct.every((option) => answer.includes(option));
+    case "open":
+      if (!answer?.reviewed || typeof answer.text !== "string" || answer.text.trim().length < 8) return null;
+      return Array.isArray(answer.criteria) && activity.criteria.every((_, index) => answer.criteria.includes(index));
     case "story":
       // Only the scenario engine supplies the completed comparison.
       return typeof answer === "boolean" ? answer : null;

@@ -208,7 +208,9 @@ test("the route exchange applies virtual trades, quarterly events and inflation 
   await page.goto("./");
   async function openExchange() {
     await nav(page, "Задания").click();
-    await path(page).getByRole("button", { name: "Инвестиции", exact: true }).click();
+    await page.getByRole("button", { name: "Все задания", exact: true }).click();
+    await page.getByRole("combobox", { name: "Направление" }).selectOption({ label: "Инвестиции" });
+    await page.getByRole("button", { name: "Открыть программу" }).click();
     await page.getByRole("button", { name: "Открыть учебную биржу" }).click();
     return page.getByRole("region", { name: "Учебная биржа", exact: true });
   }
@@ -281,11 +283,11 @@ test("finishing a program returns to the route and saves the achievement", async
   await exercise.getByRole("textbox", { name: "Числовой ответ" }).fill("2462,5");
   await exercise.getByRole("button", { name: "Проверить ответ" }).click();
   await exercise.getByRole("button", { name: "Вернуться на маршрут" }).click();
-  await expect(path(page).getByRole("button", { name: "Карты и счета", exact: true })).toHaveAttribute("data-step", "complete");
+  await expect(path(page).getByRole("button", { name: "Банковские продукты", exact: true })).toHaveAttribute("data-step", "complete");
   await expect(page.locator(".path-reward")).toContainText("Банковские продукты");
   await nav(page, "Профиль").click();
   await expect(page.getByText("Выполнены все задания темы")).toBeVisible();
   await page.reload();
   await nav(page, "Задания").click();
-  await expect(path(page).getByRole("button", { name: "Карты и счета", exact: true })).toHaveAttribute("data-step", "complete");
+  await expect(path(page).getByRole("button", { name: "Банковские продукты", exact: true })).toHaveAttribute("data-step", "complete");
 });

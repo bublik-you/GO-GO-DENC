@@ -1,0 +1,48 @@
+.trail-world--adaptive {
+  background-size: 100% 66.25rem;
+  background-position: center bottom;
+  background-repeat: repeat-y;
+}
+
+.trail-world--adaptive .trail-marker { animation: adaptive-node-in var(--motion-standard) var(--ease-out) both; }
+.trail-world--adaptive[data-static] .trail-marker { animation: none; }
+.trail-world--adaptive .trail-lines [data-branch] .trail-line { opacity: .44; }
+.trail-world--adaptive .trail-lines [data-branch] .trail-line-halo { opacity: .1; }
+.trail-world--adaptive .trail-marker-label { white-space: normal; }
+
+.adaptive-article, .adaptive-result, .adaptive-copy, .adaptive-answers, .adaptive-next-step, .knowledge-reflection {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.adaptive-article > .primary-button, .adaptive-next-step .primary-button { justify-self: start; }
+.adaptive-copy { font-size: clamp(1rem, 3.2vw, 1.18rem); line-height: 1.6; }
+.adaptive-result-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+.adaptive-result-summary svg { inline-size: 4.65rem; }
+.adaptive-result-summary > p { grid-column: 1 / -1; color: var(--muted); }
+.adaptive-result-summary span { color: var(--positive); font-weight: var(--weight-bold); }
+.adaptive-answers li { display: grid; gap: .35rem; }
+.adaptive-answers strong { display: flex; align-items: center; gap: .4rem; }
+.adaptive-answers strong svg { color: var(--positive); }
+.adaptive-answers p, .adaptive-next-step p { color: var(--muted); }
+.adaptive-expected { padding: .5rem .65rem; border-radius: var(--radius-small); background: var(--surface-soft); }
+.knowledge-reflection textarea {
+  width: 100%;
+  min-width: 0;
+  padding: .65rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--white);
+  color: var(--ink);
+  resize: vertical;
+}
+.knowledge-reflection > .outline-button { justify-self: start; }
+.settings-group > .knowledge-field + .knowledge-field { margin-block-start: .7rem; }
+
+@keyframes adaptive-node-in { from { opacity: .35; } }

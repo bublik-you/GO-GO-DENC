@@ -3,10 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 const navigate = (page: Page, section: string) => page.getByRole("navigation", { name: "Основная навигация" })
   .getByRole("button", { name: section, exact: true }).click();
 
-const titles = { "Покупки": "Финансовые привычки", "Бюджет": "Основы личного бюджета", "Накопления": "Накопления" };
+const titles = { "Покупки": "Финансовые привычки", "Бюджет": "Основы личного бюджета", "Накопления": "Накопления", "Кредиты": "Кредиты и долги" };
 async function openTopic(page: Page, name: keyof typeof titles) {
   await navigate(page, "Задания");
-  await page.getByRole("region", { name: "Горный маршрут" }).getByRole("button", { name, exact: true }).click();
+  const catalog = page.getByRole("button", { name: "Все задания", exact: true });
+  if (await catalog.getAttribute("aria-pressed") !== "true") await catalog.click();
+  await page.getByRole("combobox", { name: "Направление" }).selectOption({ label: name });
+  await page.getByRole("button", { name: "Открыть программу" }).click();
   return page.getByRole("dialog", { name: titles[name], exact: true });
 }
 
@@ -129,8 +132,7 @@ test("the desktop module uses two columns and explains a locked trail branch", a
   expect(second!.y).toBe(first!.y);
   expect(second!.x).toBeGreaterThan(first!.x);
   await page.keyboard.press("Escape");
-  await page.getByRole("region", { name: "Горный маршрут" }).getByRole("button", { name: "Кредиты", exact: true }).click();
-  const locked = page.getByRole("dialog", { name: "Кредиты и долги" });
+  const locked = await openTopic(page, "Кредиты");
   await expect(locked).toContainText("после первого задания");
   await locked.getByRole("button", { name: "К предыдущей теме" }).click();
   await expect(page.getByRole("dialog", { name: "Банковские продукты" })).toBeVisible();

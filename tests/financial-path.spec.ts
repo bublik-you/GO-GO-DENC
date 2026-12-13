@@ -6,43 +6,65 @@ const navigate = (page: Page, section: string) => page.getByRole("navigation", {
 const point = (page: Page, name: string) => route(page).getByRole("button", { name, exact: true });
 const position = (page: Page) => route(page).evaluate((element) => element.scrollTop);
 
-async function openExercise(page: Page) {
-  await point(page, "Покупки").click();
-  const program = page.getByRole("dialog", { name: "Финансовые привычки", exact: true });
-  await expect(program).toContainText("60 XP");
-  await program.getByRole("button", { name: "Начать урок" }).click();
+const foundation = "Основы финансовой грамотности";
+const lesson = (page: Page) => page.locator(".dialog-sheet--task-screen[open]");
+const openNext = (page: Page) => page.getByRole("button", { name: "Открыть тему", exact: true }).click();
+
+async function practiceFoundation(page: Page, wrong = false) {
+  const block = lesson(page);
+  await block.getByRole("button", { name: "К практике" }).click();
+  await block.getByRole("radio", { name: wrong ? "Покупку такого же чехла" : "Оплату хранилища" }).check();
+  await block.getByRole("button", { name: "Проверить ответ" }).click();
+  await block.getByRole("button", { name: "Следующее задание" }).click();
+  await block.getByRole("textbox", { name: "Числовой ответ" }).fill("2 100");
+}
+
+async function finishFoundation(page: Page) {
+  await lesson(page).getByRole("button", { name: "Проверить ответ" }).click();
+  await lesson(page).getByRole("button", { name: "Посмотреть результат" }).click();
+}
+
+async function openLegacyHabits(page: Page) {
+  await page.getByRole("button", { name: "Все задания", exact: true }).click();
+  await page.getByRole("combobox", { name: "Направление" }).selectOption("habits");
+  await page.getByRole("button", { name: "Открыть программу" }).click();
   return page.getByRole("dialog", { name: "Финансовые привычки", exact: true });
 }
 
-test("all ten points open the corresponding lessons, programs or milestones", async ({ page }) => {
+test("a short foundation lesson only unlocks the closest branches and continues to the chosen goal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
+  await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Настройки", exact: true });
+  await settings.getByRole("combobox", { name: "Финансовая цель" }).selectOption("savings");
+  await settings.getByRole("button", { name: "Закрыть", exact: true }).click();
   await navigate(page, "Задания");
-  await expect(route(page).getByRole("button")).toHaveCount(10);
-  const items = [
-    ["Основы", "Обучение с WIND", "Бюджет показывает"],
-    ["Бюджет", "Основы личного бюджета", "Прогресс программы"],
-    ["Покупки", "Финансовые привычки", "60 XP"],
-    ["Накопления", "Накопления", "Прогресс программы"],
-    ["Карты и счета", "Банковские продукты", "Прогресс программы"],
-    ["Кредиты", "Кредиты и долги", "после первого задания"],
-    ["Инвестиции", "Инвестиционная грамотность", "после первого задания"],
-    ["Налоги", "Налоги", "Прогресс программы"],
-    ["Защита", "Финансовая безопасность", "Прогресс программы"],
-    ["Достижения", "Достижения", "Первые шаги"],
-  ];
-  for (const [label, title, detail] of items) {
-    await point(page, label).click();
-    const card = page.getByRole("dialog", { name: title, exact: true });
-    if (detail === "Прогресс программы") await expect(card.getByRole("progressbar", { name: detail })).toBeVisible();
-    else await expect(card).toContainText(detail);
-    const openedAt = await position(page);
-    await page.keyboard.press("Escape");
-    await expect(card).not.toBeVisible();
-    await expect.poll(() => position(page)).toBe(openedAt);
-    await expect(point(page, label)).toBeFocused();
-  }
-  await expect(page.locator(".trail-clouds")).toHaveCSS("animation-name", "none");
+  await expect(route(page).getByRole("button")).toHaveCount(1);
+  await expect(point(page, foundation)).toHaveAttribute("aria-current", "step");
+  await openNext(page);
+  const article = lesson(page);
+  await expect(article).toContainText("Короткая статья");
+  await expect(article.locator(".adaptive-copy p")).toHaveCount(3);
+  expect((await article.boundingBox())?.width).toBe(390);
+  expect((await article.boundingBox())?.height).toBe(844);
+  await practiceFoundation(page, true);
+  await expect(lesson(page)).toContainText("Практика 2 из 2");
+  await page.reload();
+  await navigate(page, "Задания");
+  await openNext(page);
+  await expect(lesson(page).getByRole("textbox", { name: "Числовой ответ" })).toHaveValue("2 100");
+  await finishFoundation(page);
+  await expect(lesson(page).getByRole("region", { name: "Итог блока" })).toContainText("+22 XP");
+  await expect(lesson(page).getByRole("list", { name: "Ответы и объяснения" })).toContainText("Есть ошибка");
+  await expect(lesson(page).locator(".adaptive-next-step")).toContainText("Накопления");
+  await lesson(page).getByRole("button", { name: "Продолжить", exact: true }).click();
+  await expect(lesson(page)).toHaveAccessibleName("Накопления");
+  await page.keyboard.press("Escape");
+  await expect(route(page).getByRole("button")).toHaveCount(9);
+  await expect(point(page, foundation)).toHaveAttribute("data-step", "complete");
+  await expect(point(page, "Накопления")).toHaveAttribute("aria-current", "step");
+  await expect(point(page, "Финансовая подушка")).toHaveCount(0);
 });
 
 test("wheel, keyboard, catalog and navigation keep the route position", async ({ page }) => {
@@ -61,8 +83,8 @@ test("wheel, keyboard, catalog and navigation keep the route position", async ({
   await expect.poll(() => position(page)).toBe(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Продолжить обучение" }).click();
-  await expect(point(page, "Покупки")).toBeFocused();
-  await expect(point(page, "Покупки")).toHaveAttribute("aria-current", "step");
+  await expect(point(page, foundation)).toBeFocused();
+  await expect(point(page, foundation)).toHaveAttribute("aria-current", "step");
   const current = await position(page);
   expect(current).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Все задания", exact: true }).click();
@@ -101,8 +123,8 @@ test("Android tablet touch scrolls vertically in portrait and landscape without 
       expect(await route(page).evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(area.width + 1);
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
-    await point(page, "Бюджет").tap();
-    await expect(page.getByRole("dialog", { name: "Основы личного бюджета" })).toBeVisible();
+    await point(page, foundation).tap();
+    await expect(page.getByRole("dialog", { name: foundation })).toBeVisible();
   } finally { await context.close(); }
 });
 
@@ -111,10 +133,9 @@ test("a retried lesson earns one durable reward and budget reactions keep their 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
   await navigate(page, "Задания");
-  const habits = point(page, "Покупки");
-  await expect(habits).toHaveAttribute("data-step", "current");
-  const exercise = await openExercise(page);
-  const original = await position(page);
+  const program = await openLegacyHabits(page);
+  await program.getByRole("button", { name: "Начать урок" }).click();
+  const exercise = lesson(page);
   await exercise.getByRole("radio", { name: /450/ }).check();
   await exercise.getByRole("button", { name: "Проверить ответ" }).click();
   await expect(exercise.getByRole("status")).toContainText("Попробуй вычесть");
@@ -122,9 +143,7 @@ test("a retried lesson earns one durable reward and budget reactions keep their 
   await exercise.getByRole("button", { name: "Проверить ответ" }).click();
   await expect(exercise.getByRole("status")).toContainText("+60 XP");
   await exercise.getByRole("button", { name: "Вернуться на маршрут" }).click();
-  await expect(habits).toHaveAttribute("data-step", "complete");
   await expect(page.locator(".path-reward")).toContainText("+60 XP");
-  await expect.poll(() => position(page)).toBe(original);
 
   await navigate(page, "Бюджет");
   await expect(page.getByLabel("Предупреждение WIND о бюджете")).toContainText("200");
@@ -144,8 +163,7 @@ test("a retried lesson earns one durable reward and budget reactions keep their 
   await expect(page.getByText("Держу курс")).toBeVisible();
   await page.reload();
   await navigate(page, "Задания");
-  await expect(habits).toHaveAttribute("data-step", "complete");
-  await habits.click();
+  await openLegacyHabits(page);
   await page.getByRole("button", { name: "Пройденные", exact: true }).click();
   await page.getByRole("button", { name: "Повторить Финансовые привычки" }).click();
   await exercise.getByText("Посмотреть решение", { exact: true }).click();
@@ -171,7 +189,113 @@ test("legacy control settings and completed lessons are retained on the new rout
   await expect(page.locator(".profile-xp")).toHaveText("300 XP");
   await expect(page.getByText("Держу курс")).toBeVisible();
   await navigate(page, "Задания");
-  await expect(point(page, "Покупки")).toHaveAttribute("data-step", "complete");
+  await expect(point(page, foundation)).toHaveAttribute("data-step", "current");
   await expect(page.getByRole("button", { name: "Продолжить обучение" })).toBeEnabled();
   await expect(page.locator(".path-reward")).toHaveCount(0);
+});
+
+test("IndexedDB restores finished blocks and only a due review earns repeat XP", async ({ page }) => {
+  const started = Date.UTC(2026, 11, 13, 12);
+  await page.clock.install({ time: started });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await navigate(page, "Задания");
+  await openNext(page);
+  await practiceFoundation(page);
+  await finishFoundation(page);
+  await expect(lesson(page).getByRole("region", { name: "Итог блока" })).toContainText("+29 XP");
+  await page.keyboard.press("Escape");
+  await point(page, foundation).click();
+  await practiceFoundation(page);
+  await finishFoundation(page);
+  await expect(lesson(page).getByRole("region", { name: "Итог блока" })).toContainText("0 XP");
+  await expect.poll(() => page.evaluate(() => new Promise<number>((resolve) => {
+    const request = indexedDB.open("denc-learning", 1);
+    request.onerror = () => resolve(0);
+    request.onsuccess = () => {
+      const db = request.result;
+      const row = db.transaction("progress").objectStore("progress").get("local-profile");
+      row.onsuccess = () => { resolve(row.result?.progress?.path?.history.length ?? 0); db.close(); };
+    };
+  }))).toBe(2);
+  await page.evaluate(() => {
+    localStorage.removeItem("denc.learning.progress");
+    localStorage.removeItem("denc.learning.savedAt");
+  });
+  await page.clock.fastForward(2 * 86_400_000);
+  await page.reload();
+  await navigate(page, "Задания");
+  await expect(page.getByRole("complementary").filter({ hasText: "Следующий шаг от WIND" })).toContainText("Пришло время повторить");
+  await openNext(page);
+  await practiceFoundation(page);
+  await finishFoundation(page);
+  await expect(lesson(page).getByRole("region", { name: "Итог блока" })).toContainText("+8 XP");
+  await expect(lesson(page).locator(".task-total-xp")).toContainText("277");
+});
+
+test("WIND builds more practice after all fixed branches using verified offline templates", async ({ page }) => {
+  const ids = [
+    "start", "budget", "habits", "savings", "security", "banking", "credit", "investing", "taxes",
+    "budget-plan", "budget-income", "budget-essentials", "budget-surprise", "budget-variable",
+    "habits-impulse", "habits-discounts", "habits-adverts", "savings-reserve", "savings-goals", "savings-power",
+    "security-messages", "security-recovery", "banking-accounts", "banking-deposits", "credit-cost", "credit-payments",
+    "investing-risk", "investing-market", "taxes-base", "taxes-deduction", "budget-with-savings", "credit-with-savings",
+  ];
+  await page.addInitScript((blocks) => {
+    if (localStorage.getItem("denc.learning.progress")) return;
+    localStorage.setItem("denc.learning.goal", JSON.stringify("budget"));
+    const now = Date.now();
+    localStorage.setItem("denc.learning.progress", JSON.stringify({ completed: [], path: {
+      generated: [], history: blocks.map((id) => ({ id, at: now, reviewAt: now + 86_400_000, streak: 1, answers: [true, true], earned: 0 })),
+      sessions: {}, extraXP: 0, rewarded: [],
+    } }));
+  }, ids);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await navigate(page, "Задания");
+  await expect(route(page).locator('[data-trail-id="practice-1"]')).toHaveAttribute("aria-current", "step");
+  await openNext(page);
+  await lesson(page).getByRole("button", { name: "К практике" }).click();
+  await lesson(page).getByRole("textbox", { name: "Числовой ответ" }).fill("10824");
+  await lesson(page).getByRole("button", { name: "Проверить ответ" }).click();
+  await expect(lesson(page).getByRole("status")).toContainText("Верно");
+  await lesson(page).getByRole("button", { name: "Следующее задание" }).click();
+  await lesson(page).getByRole("textbox", { name: "Твой ответ" }).fill("Сверю поступления и обязательные платежи по датам.");
+  await lesson(page).getByRole("button", { name: "Сверить с примером" }).click();
+  const criteria = await lesson(page).getByRole("checkbox").all();
+  for (const criterion of criteria) await criterion.check();
+  await lesson(page).getByRole("button", { name: "Записать самопроверку" }).click();
+  await lesson(page).getByRole("button", { name: "Посмотреть результат" }).click();
+  await expect(lesson(page).getByRole("region", { name: "Итог блока" })).toContainText("2 из 2 верно");
+  await lesson(page).getByRole("button", { name: "Продолжить", exact: true }).click();
+  await expect(lesson(page)).toContainText("Короткая статья");
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("denc.learning.progress")!).path.generated
+    .map((spec: { sequence: number }) => spec.sequence))).toEqual([1, 2]);
+});
+
+test("personal expense categories inform the route only after consent", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("denc.learning.progress")) return;
+    const now = Date.now();
+    localStorage.setItem("denc.learning.progress", JSON.stringify({ completed: [], path: {
+      generated: [], history: [{ id: "start", at: now, reviewAt: now + 86_400_000, streak: 1, answers: [true, true], earned: 0 }],
+      sessions: {}, extraXP: 0, rewarded: [],
+    } }));
+    for (const id of ["fixture-a", "fixture-b", "fixture-c"]) {
+      localStorage.setItem("denc.ledger.entry." + id, JSON.stringify({
+        id, kind: "expense", cents: 100_000, date: new Date().toISOString().slice(0, 10),
+        category: "shopping", description: "Тестовая покупка",
+      }));
+    }
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await navigate(page, "Задания");
+  await expect(point(page, "Личный бюджет")).toHaveAttribute("aria-current", "step");
+  await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Настройки", exact: true });
+  await settings.getByRole("switch", { name: "Учитывать мои расходы в обучении" }).press("Space");
+  await settings.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await expect(point(page, "Осознанные покупки")).toHaveAttribute("aria-current", "step");
+  await expect(page.getByLabel("Подсказка WIND")).toContainText("структурой расходов");
 });

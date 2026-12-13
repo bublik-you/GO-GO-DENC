@@ -1,3 +1,5 @@
+import { readLessonPlan } from "../../wind-knowledge/lessonPlan.mjs";
+
 export type WindApi = { url: string };
 export type WindReply = { text: string; conceptIds: string[]; source?: "ai" | "library" | "local" };
 
@@ -32,6 +34,19 @@ export async function callWind(api: WindApi, token: string, body: unknown, signa
   if (typeof data?.text !== "string" || !data.text.trim() || data.text.length > 700 || !Array.isArray(data.conceptIds)
     || data.conceptIds.some((id: unknown) => typeof id !== "string")) throw new WindServiceError("provider_unavailable");
   return { text: data.text, conceptIds: data.conceptIds, source: data.source };
+}
+
+export async function planWindLesson(token: string, concepts: string[], difficulty: number, signal: AbortSignal) {
+  const limited = AbortSignal.any([signal, AbortSignal.timeout(6000)]);
+  const api = await connectWindApi(limited);
+  if (!api) return;
+  const response = await fetch(api.url + "/lesson-plan", {
+    method: "POST", credentials: "omit", cache: "no-store", redirect: "error", signal: limited,
+    headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ concepts, difficulty }),
+  });
+  if (!response.ok) return;
+  return readLessonPlan(await response.json());
 }
 
 const messages: Record<string, string> = {

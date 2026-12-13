@@ -28,15 +28,27 @@ const crestWeights = startingPoints.map((_, i) => {
 });
 
 export const windSilhouette = outline;
+const bend = (amount) => Math.max(0, Math.min(1, amount));
+const liftLimit = (crest) => Math.max(-18, Math.min(18, crest));
+const pointAt = (index, t, lift) => startingPoints[index] + (targets[index] - startingPoints[index]) * t + lift * crestWeights[index];
+
+export function windHatAnchor(amount = 0, crest = 0) {
+  // Sample the upper lobe of the cubic used by the outline.
+  const t = bend(amount);
+  const lift = liftLimit(crest);
+  const u = .39;
+  const v = 1 - u;
+  const sample = (axis) => [30, 32, 34, 36].map((point) => pointAt(point + axis, t, lift))
+    .reduce((sum, point, index) => sum + point * [v ** 3, 3 * v * v * u, 3 * v * u * u, u ** 3][index], 0);
+  return { x: sample(0), y: sample(1) + 2 };
+}
 
 export function windContour(amount, crest = 0) {
   let index = 0;
-  const t = Math.max(0, Math.min(1, amount));
-  const lift = Math.max(-18, Math.min(18, crest));
-  return outline.replace(coordinates, (value) => {
-    const start = Number(value);
-    const point = start + (targets[index] - start) * t + lift * crestWeights[index];
-    index++;
+  const t = bend(amount);
+  const lift = liftLimit(crest);
+  return outline.replace(coordinates, () => {
+    const point = pointAt(index++, t, lift);
     return String(Math.round(point * 100) / 100);
   });
 }

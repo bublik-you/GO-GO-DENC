@@ -4,7 +4,8 @@ import type { StudyEntry } from "../../wind-knowledge/components/StudyDialog";
 import { topicSkills } from "../../wind-knowledge/training";
 import { SettingsPanel, type SettingsProps } from "../components/SettingsPanel";
 import { SkillTree } from "../components/path/SkillTree";
-import { getLearningSummary, topicCount, type LearningProgress } from "../data/lessons";
+import { getLearningSummary, type LearningProgress } from "../data/lessons";
+import { blocksFor, pathOf } from "../data/adaptivePath";
 import { goals } from "../data/budget";
 import { getLearningLevel, profile } from "../data/profile";
 import { formatRubles } from "../data/transactions";
@@ -14,10 +15,13 @@ const formatDate = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" });
 export function ProfilePage({ progress, settings, onStudy, onBudget }: {
   progress: LearningProgress; settings: SettingsProps; onStudy: (entry?: StudyEntry) => void; onBudget: () => void;
 }) {
-  const { xp, completedTopics, achievements } = getLearningSummary(progress);
+  const { xp, achievements } = getLearningSummary(progress);
   const { level, next, value, range } = getLearningLevel(xp);
   const skills = [...topicSkills(progress.training)];
   const attempts = progress.training.history.slice(-6).reverse();
+  const path = pathOf(progress);
+  const pathTitles = new Map(blocksFor(path).map(({ id, title }) => [id, title]));
+  const blocks = path.history.slice(-8).reverse();
 
   return (
     <div className="app-page profile-page">
@@ -38,8 +42,6 @@ export function ProfilePage({ progress, settings, onStudy, onBudget }: {
           <section className="content-card">
             <h2>Прогресс обучения</h2>
             <div className="profile-progress">
-              <span>Пройдено тем <strong>{completedTopics} из {topicCount}</strong></span>
-              <progress value={completedTopics} max={topicCount} aria-label="Пройдено тем" />
               <span>До уровня {level + 1} <strong>{next - xp} XP</strong></span>
               <progress value={value} max={range} aria-label="Очки до следующего уровня" />
             </div>
@@ -61,6 +63,13 @@ export function ProfilePage({ progress, settings, onStudy, onBudget }: {
               <ol className="practice-history">{attempts.map(({ id, correct, at }, index) => (
                 <li key={`${id}:${at}:${index}`}><strong>{exerciseById.get(id)?.title}</strong>
                   <span>{correct ? "Верный ответ" : "Ответ на доработку"} · {formatDate.format(at)}</span></li>
+              ))}</ol>
+            </details>}
+            {blocks.length > 0 && <details className="knowledge-preview"><summary>История финансового пути</summary>
+              <ol className="practice-history">{blocks.map((run, index) => (
+                <li key={run.id + ":" + run.at + ":" + index}><strong>{pathTitles.get(run.id)}</strong>
+                  <span>{run.answers.filter(Boolean).length} из {run.answers.length} верно · {run.earned} XP</span>
+                  <span>Повторение {formatDate.format(run.reviewAt)}</span></li>
               ))}</ol>
             </details>}
           </section>

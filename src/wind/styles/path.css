@@ -29,7 +29,7 @@
 .path-progress strong { display: block; font-size: 1.03rem; letter-spacing: -.035em; white-space: nowrap; }
 .path-level-track { flex: 1; min-inline-size: 0; }
 .path-level-track progress { --progress-track: #3e615b36; --progress-fill: #80ae10; block-size: .45rem; }
-.path-level-track small { margin-block-start: .2rem; }
+.path-level-track small { margin-block-start: .2rem; white-space: normal; overflow-wrap: anywhere; }
 .path-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
 .path-views { display: flex; flex-wrap: wrap; gap: .35rem; min-inline-size: 0; }
 .path-views button, .path-scroll-next {

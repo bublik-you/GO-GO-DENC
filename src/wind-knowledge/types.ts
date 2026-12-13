@@ -41,7 +41,9 @@ export type Calculation = { kind: "calculator"; operation: Operation; inputs: { 
 export type Allocation = { kind: "allocation" | "plan"; budget: number; buckets: { label: string; min: number; max: number }[] };
 export type MatchCards = { kind: "cards"; pairs: { term: string; meaning: string }[] };
 export type Story = { kind: "story"; scenario: string };
-export type Activity = Decision | Dialogue | Calculation | Allocation | MatchCards | Story;
+export type Multiple = { kind: "multiple"; options: string[]; correct: number[] };
+export type OpenResponse = { kind: "open"; example: string; criteria: string[] };
+export type Activity = Decision | Dialogue | Calculation | Allocation | MatchCards | Story | Multiple | OpenResponse;
 
 export type Exercise = {
   id: string;

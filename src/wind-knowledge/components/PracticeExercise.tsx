@@ -13,7 +13,8 @@ import { TaskProgress } from "./tasks/TaskProgress";
 import { TaskRewardFlight } from "./tasks/TaskReward";
 
 export type AttemptOutcome = { earned: number; improved: boolean; topicComplete: boolean };
-export type OnAttempt = (exercise: Exercise, correct: boolean) => AttemptOutcome;
+export type OnAttempt = (exercise: Exercise, correct: boolean, value?: TaskDraft) => AttemptOutcome;
+export type PracticeFeedback = AttemptOutcome & { correct: boolean };
 
 function NumericAnswer({ value, onChange, label = "Числовой ответ", unit }: {
   value: string; onChange: (value: string) => void; label?: string; unit?: string;
@@ -156,6 +157,36 @@ function ActivityInput({ activity, value, onChange }: { activity: Activity; valu
         </div>
       );
     }
+    case "multiple": {
+      const selected = Array.isArray(value) ? value.filter((item): item is number => typeof item === "number") : [];
+      return <fieldset className="knowledge-options"><legend>Можно выбрать несколько ответов</legend>
+        {activity.options.map((option, index) => <label key={option} className="answer-button">
+          <input type="checkbox" checked={selected.includes(index)} onChange={(event) =>
+            onChange(event.target.checked ? [...selected, index] : selected.filter((item) => item !== index))} />
+          <span>{option}</span>
+        </label>)}
+      </fieldset>;
+    }
+    case "open": {
+      const response = value && typeof value === "object" && "text" in value ? value : { text: "", reviewed: false, criteria: [] };
+      return <div className="knowledge-reflection">
+        <label className="knowledge-field">Твой ответ
+          <textarea rows={3} maxLength={600} value={response.text} onChange={(event) =>
+            onChange({ text: event.target.value, reviewed: false, criteria: [] })} />
+        </label>
+        {response.reviewed ? <fieldset className="knowledge-options">
+          <legend>Отметь пункты, которые есть в твоём ответе</legend>
+          <p className="knowledge-note">{activity.example}</p>
+          {activity.criteria.map((criterion, index) => <label key={criterion} className="answer-button">
+            <input type="checkbox" checked={response.criteria.includes(index)} onChange={(event) => onChange({
+              ...response, criteria: event.target.checked
+                ? [...response.criteria, index] : response.criteria.filter((item) => item !== index),
+            })} /><span>{criterion}</span>
+          </label>)}
+        </fieldset> : <button className="outline-button" type="button" disabled={response.text.trim().length < 8}
+          onClick={() => onChange({ ...response, reviewed: true })}>Сверить с примером</button>}
+      </div>;
+    }
     default:
       return (
         <>
@@ -185,15 +216,18 @@ function ChoiceOptions({ name, kind, options, value, onChange }: {
   );
 }
 
-export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, onNext, nextLabel, showWind, motionReduced, onChat }: {
+export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, onNext, nextLabel, showWind, motionReduced, onChat, guided = false, restored }: {
   exercise: Exercise; onAttempt: OnAttempt; onNext?: (outcome: AttemptOutcome) => void;
   nextLabel?: string; showWind: boolean; motionReduced: boolean;
   initialDraft?: TaskDraft; onDraft: (id: string, value: unknown) => void;
   onChat?: () => void;
+  guided?: boolean;
+  restored?: PracticeFeedback;
 }) {
   const [value, setValue] = useState(initialDraft);
-  const [feedback, setFeedback] = useState<AttemptOutcome & { correct: boolean }>();
-  const submitted = useRef(false);
+  const [feedback, setFeedback] = useState<PracticeFeedback | undefined>(restored);
+  const submitted = useRef(Boolean(restored));
+  const finished = Boolean(feedback?.correct || (guided && feedback));
   const activity = exercise.activity;
   const scenario = activity.kind === "story" ? scenarioById.get(activity.scenario) : undefined;
   const result = gradeTask(activity, value, scenario);
@@ -206,11 +240,11 @@ export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, o
     event.preventDefault();
     if (submitted.current || result === null) return;
     submitted.current = true;
-    setFeedback({ correct: result, ...onAttempt(exercise, result) });
+    setFeedback({ correct: result, ...onAttempt(exercise, result, value) });
   }
 
   return (
-    <section className="knowledge-practice" data-format={exercise.activity.kind}>
+    <section className="knowledge-practice" data-format={exercise.activity.kind} data-exercise-id={exercise.id}>
       <div className="task-lesson-brief">
         {showWind && <div className="task-lesson-guide"><WindCharacter {...lessonPose(feedback?.correct, celebration)} /></div>}
         <div className="task-lesson-copy">
@@ -221,7 +255,7 @@ export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, o
       </div>
       <form onSubmit={check}>
         <p className="knowledge-question">{exercise.prompt}</p>
-        <fieldset className="knowledge-answer" disabled={feedback?.correct}>
+        <fieldset className="knowledge-answer" disabled={finished}>
           <ActivityInput activity={exercise.activity} value={value} onChange={(answer) => {
             submitted.current = false;
             setValue(readTaskDraft(activity, answer, scenario));
@@ -229,20 +263,24 @@ export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, o
             setFeedback(undefined);
           }} />
         </fieldset>
-        {!feedback?.correct && <button type="submit" className="primary-button" disabled={result === null || Boolean(feedback)}>Проверить ответ</button>}
+        {!finished && <button type="submit" className="primary-button" disabled={result === null || Boolean(feedback)}>
+          {activity.kind === "open" ? "Записать самопроверку" : "Проверить ответ"}
+        </button>}
       </form>
       {feedback && (
         <div className="knowledge-feedback" data-correct={feedback.correct} role="status">
           {feedback.correct ? <Check size={22} aria-hidden="true" /> : <CircleHelp size={22} aria-hidden="true" />}
           <div>
-            <strong>{feedback.correct ? feedback.earned ? `Верно · +${feedback.earned} XP` : "Верно. Повторение записано" : "Попробуй другой подход"}</strong>
+            <strong>{activity.kind === "open" ? "Самопроверка записана" : feedback.correct
+              ? feedback.earned ? `Верно · +${feedback.earned} XP` : "Верно. Повторение записано"
+              : guided ? "Есть ошибка" : "Попробуй другой подход"}</strong>
             <p>{feedback.correct ? exercise.explanation : missedReason ? `Первый выбор верен. Проверь, что он меняет в новой ситуации. ${exercise.hint}` : exercise.mistake}</p>
             {feedback.earned > 0 && <TaskRewardFlight amount={feedback.earned} motionReduced={motionReduced} />}
           </div>
         </div>
       )}
       {!feedback?.correct && <details className="knowledge-hint"><summary><Lightbulb size={17} aria-hidden="true" /> Подсказка</summary><p>{exercise.hint}</p></details>}
-      {feedback?.correct && onNext && <button type="button" className="primary-button" onClick={() => onNext(feedback)}>
+      {finished && feedback && onNext && <button type="button" className="primary-button" onClick={() => onNext(feedback)}>
         {feedback.topicComplete ? "Вернуться на маршрут" : nextLabel ?? "Дальше"}
       </button>}
       {feedback?.correct && showWind && onChat && <button type="button" className="knowledge-link-button" onClick={onChat}>Обсудить решение с WIND</button>}
