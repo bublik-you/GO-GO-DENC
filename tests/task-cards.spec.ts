@@ -80,7 +80,7 @@ test("a scenario continues from its saved stage and pays XP only for the first c
   await finishFrom(2);
   const total = lesson.locator(".task-total-xp");
   const awarded = await total.innerText();
-  expect(Number(awarded.match(/\d+/)?.[0])).toBeGreaterThan(240);
+  expect(Number(awarded.match(/\d+/)?.[0])).toBeGreaterThan(0);
   await expect(lesson.locator(".knowledge-feedback")).toContainText(/Верно · \+\d+ XP/);
   await lesson.getByRole("button", { name: "Закрыть" }).click();
   await expect(module.getByRole("button", { name: "В процессе", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -153,10 +153,10 @@ test("touch can launch from the card body and earned XP animates to the real tot
     const box = (await heading.boundingBox())!;
     await page.touchscreen.tap(box.x + box.width * .45, box.y + box.height * .5);
     const lesson = page.getByRole("dialog", { name: "Зачеркнутая цена", exact: true });
-    await expect(lesson.locator(".task-total-xp")).toHaveText("240 XP");
+    await expect(lesson.locator(".task-total-xp")).toHaveText("0 XP");
     await lesson.getByRole("radio", { name: /Сравнить цену похожих наушников/ }).check();
     await lesson.getByRole("button", { name: "Проверить ответ" }).tap();
-    await expect(lesson.locator(".task-total-xp")).toHaveText("250 XP");
+    await expect(lesson.locator(".task-total-xp")).toHaveText("10 XP");
     await expect.poll(() => lesson.locator(".task-xp-flight").evaluate((element) => element.getAnimations().length)).toBe(1);
     await expect(lesson.locator(".knowledge-feedback")).toContainText("Верно · +10 XP");
     await lesson.getByRole("button", { name: "Вернуться на маршрут" }).tap();

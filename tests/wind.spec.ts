@@ -26,6 +26,13 @@ const visit = async (page: Page, section: string) => {
   await expect(item).toHaveAttribute("aria-current", "page");
 };
 
+async function openDemoHome(page: Page) {
+  await visit(page, "Бюджет");
+  await page.getByRole("button", { name: "Демо", exact: true }).click();
+  await visit(page, "WIND");
+  await page.getByRole("button", { name: "Скрыть сообщение" }).click();
+}
+
 for (const viewport of viewports) {
   test(`WIND and all sections fit at ${viewport.width}px`, async ({ page }) => {
     const errors: string[] = [];
@@ -34,6 +41,9 @@ for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await page.goto("./");
     await expect(page.getByRole("heading", { name: "WIND." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Мои операции" })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    await openDemoHome(page);
     await expect(page.getByRole("heading", { name: "Операции по карте" })).toBeInViewport();
     await expect(nav(page)).toBeInViewport({ ratio: 1 });
     const dock = await nav(page).boundingBox();
@@ -74,6 +84,7 @@ test("the three modes in settings persist and still control WIND's tone", async 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
+  await openDemoHome(page);
   const modes = [
     ["Поддерживающий", "supportive", "Посмотрим, куда сегодня ушли деньги?"],
     ["Требовательный", "demanding", "Давай сверим покупки с твоим планом."],
@@ -123,6 +134,7 @@ test("the purchase context selects each mode's temporary emotion and respects a 
   await page.clock.install();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
+  await openDemoHome(page);
   const wind = page.locator(".wind-stage .wind-illustration");
   const market = page.getByRole("button", { name: /Маркетплейс/ });
   const details = page.getByRole("dialog", { name: "Маркетплейс" });

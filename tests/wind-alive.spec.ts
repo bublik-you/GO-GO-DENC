@@ -93,6 +93,10 @@ test("text chat remembers the topic and responds to everyday turns offline", asy
 test("purchase and savings shortcuts explain actual demo data in context", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
+  const nav = page.getByRole("navigation", { name: "Основная навигация" });
+  await nav.getByRole("button", { name: "Бюджет", exact: true }).click();
+  await page.getByRole("button", { name: "Демо", exact: true }).click();
+  await nav.getByRole("button", { name: "WIND", exact: true }).click();
   await page.getByRole("button", { name: /Маркетплейс/ }).click();
   await page.getByRole("button", { name: "Обсудить с WIND" }).click();
   await chat(page).getByRole("button", { name: "Разобрать операцию" }).click();
@@ -100,7 +104,7 @@ test("purchase and savings shortcuts explain actual demo data in context", async
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Маркетплейс" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("navigation", { name: "Основная навигация" }).getByRole("button", { name: "Бюджет", exact: true }).click();
+  await nav.getByRole("button", { name: "Бюджет", exact: true }).click();
   await page.getByRole("button", { name: "Наушники", exact: true }).click();
   await expect(page.getByRole("status")).toContainText(/осталось 3\s800\s₽/);
   await page.getByRole("button", { name: "Обсудить цель с WIND" }).click();

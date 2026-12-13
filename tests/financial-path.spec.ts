@@ -31,6 +31,65 @@ async function openLegacyHabits(page: Page) {
   return page.getByRole("dialog", { name: "Финансовые привычки", exact: true });
 }
 
+test("new browser profiles start empty and returning visitors keep their own progress and operations", async ({ page, browser }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2026-12-13T12:00:00Z"));
+  await page.goto("./");
+  await expect(page.locator(".header-xp")).toHaveText("0 XP");
+  await expect(page.getByRole("region", { name: "Личные операции" })).toContainText("Операций пока нет");
+  await page.reload();
+  await expect(page.locator(".header-xp")).toHaveText("0 XP");
+  await navigate(page, "Профиль");
+  await expect(page.getByRole("region", { name: "Мой профиль" })).toContainText("Уровень 1");
+  await expect(page.getByText("Первые шаги")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Финансовая цель" }).selectOption("savings");
+  await navigate(page, "WIND");
+
+  const chat = page.getByRole("dialog", { name: "Чат с WIND" });
+  await page.getByRole("button", { name: "Написать WIND" }).click();
+  await chat.getByRole("button", { name: "Что было сегодня?" }).click();
+  await expect(chat.getByRole("log")).toContainText("За сегодня в твоём бюджете пока нет операций.");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Добавить", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Добавить операции" });
+  await form.getByLabel("Сумма, ₽").fill("120");
+  await form.getByLabel("Комментарий").fill("Личная покупка");
+  await form.getByRole("button", { name: "Сохранить операции" }).click();
+  await page.getByRole("button", { name: "Написать WIND" }).click();
+  await chat.getByRole("button", { name: "Что было сегодня?" }).click();
+  await expect(chat.getByRole("log")).toContainText(/расходов на 120\s₽/);
+  await page.keyboard.press("Escape");
+
+  await navigate(page, "Задания");
+  await openNext(page);
+  await practiceFoundation(page);
+  await finishFoundation(page);
+  await expect(lesson(page).locator(".task-total-xp")).toHaveText("29 XP");
+  await page.reload();
+  await expect(page.locator(".header-xp")).toHaveText("29 XP");
+  await expect(page.getByRole("region", { name: "Личные операции" })).toContainText("Личная покупка");
+  await navigate(page, "Профиль");
+  await expect(page.getByText("Первые шаги")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Финансовая цель" })).toHaveValue("savings");
+  await navigate(page, "Задания");
+  await expect(point(page, foundation)).toHaveAttribute("data-step", "complete");
+
+  const other = await browser.newContext({ baseURL: info.project.use.baseURL, reducedMotion: "reduce" });
+  try {
+    const visitor = await other.newPage();
+    await visitor.addInitScript(() => localStorage.setItem("denc.app.christmasMode", "off"));
+    await visitor.goto("./");
+    await expect(visitor.locator(".header-xp")).toHaveText("0 XP");
+    await expect(visitor.getByRole("region", { name: "Личные операции" })).toContainText("Операций пока нет");
+    await navigate(visitor, "Профиль");
+    await expect(visitor.getByRole("combobox", { name: "Финансовая цель" })).toHaveValue("");
+    await navigate(visitor, "Задания");
+    await expect(route(visitor).getByRole("button")).toHaveCount(1);
+    await expect(point(visitor, foundation)).toHaveAttribute("data-step", "current");
+  } finally { await other.close(); }
+});
+
 test("a short foundation lesson only unlocks the closest branches and continues to the chosen goal", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -146,6 +205,7 @@ test("a retried lesson earns one durable reward and budget reactions keep their 
   await expect(page.locator(".path-reward")).toContainText("+60 XP");
 
   await navigate(page, "Бюджет");
+  await page.getByRole("button", { name: "Демо", exact: true }).click();
   await expect(page.getByLabel("Предупреждение WIND о бюджете")).toContainText("200");
   await navigate(page, "WIND");
   const face = page.locator(".wind-stage .wind-illustration");
@@ -159,7 +219,7 @@ test("a retried lesson earns one durable reward and budget reactions keep their 
   await expect(face).toHaveAttribute("data-emotion", "calm");
 
   await navigate(page, "Профиль");
-  await expect(page.locator(".profile-xp")).toHaveText("300 XP");
+  await expect(page.locator(".profile-xp")).toHaveText("60 XP");
   await expect(page.getByText("Держу курс")).toBeVisible();
   await page.reload();
   await navigate(page, "Задания");
@@ -174,7 +234,7 @@ test("a retried lesson earns one durable reward and budget reactions keep their 
   await expect(exercise.getByText("+60 XP")).toHaveCount(0);
   await exercise.getByRole("button", { name: "Вернуться на маршрут" }).click();
   await navigate(page, "Профиль");
-  await expect(page.locator(".profile-xp")).toHaveText("300 XP");
+  await expect(page.locator(".profile-xp")).toHaveText("60 XP");
 });
 
 test("legacy control settings and completed lessons are retained on the new route", async ({ page }) => {
@@ -192,6 +252,29 @@ test("legacy control settings and completed lessons are retained on the new rout
   await expect(point(page, foundation)).toHaveAttribute("data-step", "current");
   await expect(page.getByRole("button", { name: "Продолжить обучение" })).toBeEnabled();
   await expect(page.locator(".path-reward")).toHaveCount(0);
+});
+
+test("a profile from the previous release keeps its XP, budget view and operations", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    if (localStorage.getItem("denc.learning.progress")) return;
+    localStorage.setItem("denc.learning.progress", JSON.stringify({ completed: ["budget-intro", "habits"] }));
+    localStorage.setItem("denc.budget.view", JSON.stringify("personal"));
+    localStorage.setItem("denc.ledger.entry.previous", JSON.stringify({
+      id: "previous", kind: "income", cents: 85_000, date: "2026-12-10", category: "salary", description: "Мой прежний доход",
+    }));
+  });
+  await page.goto("./");
+  await expect(page.locator(".header-xp")).toHaveText("300 XP");
+  await expect(page.getByRole("region", { name: "Личные операции" })).toContainText("Мой прежний доход");
+  await navigate(page, "Задания");
+  await openNext(page);
+  await practiceFoundation(page);
+  await finishFoundation(page);
+  await expect(lesson(page).locator(".task-total-xp")).toHaveText("329 XP");
+  await page.reload();
+  await expect(page.locator(".header-xp")).toHaveText("329 XP");
+  await expect(page.getByRole("region", { name: "Личные операции" })).toContainText("Мой прежний доход");
 });
 
 test("IndexedDB restores finished blocks and only a due review earns repeat XP", async ({ page }) => {
@@ -230,7 +313,7 @@ test("IndexedDB restores finished blocks and only a due review earns repeat XP",
   await practiceFoundation(page);
   await finishFoundation(page);
   await expect(lesson(page).getByRole("region", { name: "Итог блока" })).toContainText("+8 XP");
-  await expect(lesson(page).locator(".task-total-xp")).toContainText("277");
+  await expect(lesson(page).locator(".task-total-xp")).toHaveText("37 XP");
 });
 
 test("WIND builds more practice after all fixed branches using verified offline templates", async ({ page }) => {

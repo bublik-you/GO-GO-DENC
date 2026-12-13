@@ -9,6 +9,7 @@ import { contextGreeting, localWindReply, type WindChatContext, type WindChatMem
 import { callWind, connectWindApi, windErrorMessage, type WindApi, type WindReply } from "../behavior/windApi";
 import { cleanWindText, windTextLimit, type WindFollowUp, type WindIntent } from "../behavior/windConversation.mjs";
 import { pickWindPractice, type WindPractice } from "../behavior/windPractice";
+import type { LedgerEntry } from "../data/ledger";
 import { windMessages, type ControlMode, type WindPreferences } from "../data/wind";
 import { conversationPose, windReplyEmotion, type WindChatPhase, type WindEmotion } from "../data/windReactions";
 import { useWindExpression } from "../hooks/useWindExpression";
@@ -61,8 +62,9 @@ function PracticeChoices({ exercise, selected, active, onAnswer }: {
   );
 }
 
-export function WindChat({ preferences, mode, context, initialMessage, difficulty, motionReduced, pageVisible, onStudy, onClose, onAnalysis, covered }: {
+export function WindChat({ preferences, mode, context, initialMessage, difficulty, personalEntries, motionReduced, pageVisible, onStudy, onClose, onAnalysis, covered }: {
   preferences: WindPreferences; mode: ControlMode; context?: WindChatContext; initialMessage?: string; difficulty: Difficulty;
+  personalEntries?: readonly LedgerEntry[];
   motionReduced: boolean; pageVisible: boolean; onStudy: (entry?: StudyEntry) => void; onClose: () => void;
   onAnalysis: () => void; covered: boolean;
 }) {
@@ -165,7 +167,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
     const text = cleanWindText(question);
     if (!text || request.current) return;
     const turn = turns.current++;
-    const answer = localWindReply(text, mode, preferences, turn, context, memory.current);
+    const answer = localWindReply(text, mode, preferences, turn, context, memory.current, personalEntries);
     const startOfTurn = memory.current.conceptId;
     pendingPractice.current = undefined;
     setMessages((previous) => [...previous, { from: "user", text: answer.protected ? "Текст скрыт" : text }]);
@@ -202,8 +204,10 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
 
   const latest = messages.at(-1);
   const topic = latest?.conceptIds?.[0];
+  const serviceLabel = api && providerAccess ? "Финансовый помощник с ИИ"
+    : personalEntries ? "Локальный режим" : "Демонстрационный режим";
   return (
-    <DialogSheet title="Чат с WIND" label={api && providerAccess ? "Финансовый помощник с ИИ" : "Демонстрационный режим"}
+    <DialogSheet title="Чат с WIND" label={serviceLabel}
       className="dialog-sheet--wind-chat" onClose={onClose} covered={covered}
       headerAside={<button type="button" className="icon-button chat-analysis" aria-label="Анализ WIND" title="Анализ WIND"
         aria-haspopup="dialog" onClick={onAnalysis}><ChartNoAxesCombined size={20} aria-hidden="true" /></button>}>

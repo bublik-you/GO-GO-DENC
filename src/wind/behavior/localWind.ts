@@ -2,6 +2,7 @@ import { conceptById } from "../../wind-knowledge/catalog";
 import { searchConcepts } from "../../wind-knowledge/search";
 import type { Concept, CurriculumTopic } from "../../wind-knowledge/types";
 import { getCategoryBudget } from "../data/budget";
+import { formatCents, localLedgerDate, summarizeLedger, type LedgerEntry } from "../data/ledger";
 import { formatRubles, transactionCategories, type Transaction } from "../data/transactions";
 import { windMessages, type ControlMode, type WindPreferences } from "../data/wind";
 import type { WindReply } from "./windApi";
@@ -43,6 +44,13 @@ function transactionReply(transaction: Transaction) {
   return `В демо-истории есть покупка на ${amount}.${detail} Можно сравнить остаток с ближайшими тратами.`;
 }
 
+function personalDailyReport(entries: readonly LedgerEntry[]) {
+  const today = localLedgerDate();
+  const { income, expenses, incomeCount, expenseCount } = summarizeLedger(entries.filter(({ date }) => date === today));
+  if (incomeCount + expenseCount === 0) return "За сегодня в твоём бюджете пока нет операций.";
+  return `За сегодня в твоём бюджете записано доходов на ${formatCents(income)} и расходов на ${formatCents(expenses)}.`;
+}
+
 function followUpText(concept: Concept, facet: WindFollowUp, examples: number) {
   switch (facet) {
     case "short": return concept.summary.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? concept.summary;
@@ -59,14 +67,15 @@ function followUpText(concept: Concept, facet: WindFollowUp, examples: number) {
 }
 
 export function localWindReply(question: string, mode: ControlMode, preferences: WindPreferences, turn: number,
-  context?: WindChatContext, memory: WindChatMemory = {}): LocalTurn {
+  context?: WindChatContext, memory: WindChatMemory = {}, personalEntries?: readonly LedgerEntry[]): LocalTurn {
   const clean = normalizeWindMessage(question);
   const previous = memory.conceptId ? conceptById.get(memory.conceptId) : undefined;
   const intent = classifyWindMessage(question, Boolean(previous));
   const local = (text: string, nextIntent = intent): LocalTurn => ({ reply: { text, conceptIds: [], source: "local" }, intent: nextIntent });
   if (intent === "urgent" || intent === "private") return { ...local(localWindLine(intent)), protected: true };
   if (/^(?:что было (?:сегодня|за сегодня)|сводка(?: за сегодня)?|отчет(?: за сегодня)?|сколько сегодня (?:потратил[аи]?|ушло))$/.test(clean)) {
-    return local(preferences.dailyReports ? windMessages.dailyReport : "Ежедневные сводки выключены. Историю можно открыть на главном экране.", "finance");
+    if (!preferences.dailyReports) return local("Ежедневные сводки выключены. Историю можно открыть на главном экране.", "finance");
+    return local(personalEntries ? personalDailyReport(personalEntries) : windMessages.dailyReport, "finance");
   }
   if (context?.type === "transaction" && /^(?:(?:разбери|разобрать|обсуди) (?:эту )?(?:операцию|покупку)|(?:а )?сколько (?:еще )?осталось(?: в бюджете)?|а что с лимитом)$/.test(clean)) {
     return local(transactionReply(context.transaction), "finance");
@@ -82,7 +91,9 @@ export function localWindReply(question: string, mode: ControlMode, preferences:
 
   if (intent === "app") {
     if (/(?:голос[а-я]*|микрофон)/.test(clean)) return local("С WIND можно переписываться здесь. Напиши вопрос внизу — я отвечу текстом.");
-    if (/(?:какое задание|что пройти)/.test(clean) && preferences.offerTasks) return local(windMessages.taskReply);
+    if (/(?:какое задание|что пройти)/.test(clean) && preferences.offerTasks) {
+      return local(personalEntries ? "Загляни в «Задания». В блоке «Следующий шаг от WIND» есть тема для тебя." : windMessages.taskReply);
+    }
     if (/настрой|режим контрол/.test(clean)) return local("Открой «Настройки». Там можно выбрать режим контроля, выключить подсказки или уменьшить анимацию.");
     if (/профил|прогресс/.test(clean)) return local("Прогресс занятий и XP можно посмотреть во вкладке «Профиль».");
     return local("В «Заданиях» находятся Финансовый путь и каталог уроков. В чате можно разобрать учебный пример или задать вопрос о бюджете.");

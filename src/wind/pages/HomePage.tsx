@@ -25,7 +25,8 @@ type WindShowcaseProps = {
   onAnalysis: () => void;
 };
 
-function WindShowcase({ mode, reaction, panelOpen, conversationOpen, pageVisible, motionReduced, onDismiss, onChat, onAnalysis }: WindShowcaseProps) {
+function WindShowcase({ mode, reaction, panelOpen, conversationOpen, pageVisible, motionReduced, onDismiss, onChat, onAnalysis, emptyBudget }:
+  WindShowcaseProps & { emptyBudget: boolean }) {
   const avatar = useRef<SVGSVGElement>(null);
   const tone = getControlMode(mode);
   const activity = useWindPerformance(avatar, { reduced: motionReduced, visible: pageVisible, engaged: panelOpen, reacting: Boolean(reaction) });
@@ -33,6 +34,7 @@ function WindShowcase({ mode, reaction, panelOpen, conversationOpen, pageVisible
     ?? (activity === "resting" ? "resting" : activity === "look" || activity === "breeze" ? "curious" : "calm");
   const gesture: WindGesture | undefined = conversationOpen ? "listen" : reaction?.gesture
     ?? (activity === "wave" ? "wave" : activity === "look" ? "point" : undefined);
+  const message = reaction?.message ?? (emptyBudget ? "Добавь операцию, и я помогу с разбором." : tone.lines[0]);
 
   return (
     <section className="wind-showcase" aria-labelledby="wind-title" data-control-mode={mode}>
@@ -54,7 +56,7 @@ function WindShowcase({ mode, reaction, panelOpen, conversationOpen, pageVisible
             activity={activity} artRef={avatar} />
         </button>
       </div>
-      <SpeechBubble message={reaction?.message ?? tone.lines[0]} tone={tone.label} revision={`${mode}:${reaction?.id ?? 0}`}
+      <SpeechBubble message={message} tone={tone.label} revision={`${mode}:${reaction?.id ?? 0}:${emptyBudget}`}
         category={reaction?.category} overBudget={reaction?.overBudget} onDismiss={reaction && (() => onDismiss(reaction.id))}
         onChat={onChat} onAnalysis={onAnalysis} />
     </section>
@@ -81,7 +83,7 @@ export function HomePage({ preferences, onSettings, onTransaction, personalEntri
             </button>
           </div>
         </section>
-      ) : <WindShowcase {...showcase} />}
+      ) : <WindShowcase {...showcase} emptyBudget={personalEntries?.length === 0} />}
       {personalEntries ? (
         <section className="transaction-section ledger-history" aria-labelledby="home-ledger-title">
           <div className="section-heading">

@@ -44,18 +44,19 @@ export default function App() {
   const [panel, setPanel] = useState<Panel>();
   const [chat, setChat] = useState<{ context?: WindChatContext; initialMessage?: string }>();
   const [analysis, setAnalysis] = useState<{ period?: string }>();
+  const { progress, current: currentProgress, save: saveProgress } = useLearningProgress();
   const ledger = useLedger();
-  const [budgetView, setBudgetView] = useLocalStorage<BudgetView>(
-    "denc.budget.view", () => ledger.entries.length ? "personal" : "demo",
-    (value) => value === "personal" ? "personal" : "demo",
+  const [savedBudgetView, setBudgetView] = useLocalStorage<BudgetView | null>(
+    "denc.budget.view", null, (value) => value === "personal" || value === "demo" ? value : null,
   );
+  const budgetView = savedBudgetView ?? (ledger.entries.length || progress.startingXP === 0 ? "personal" : "demo");
+  const personalEntries = budgetView === "personal" ? ledger.entries : undefined;
   const studyRevision = useRef(0);
   const [pathArrival, setPathArrival] = useState<PathArrival>();
   const pathPosition = useRef<number | null>(null);
   const [mode, setMode] = useLocalStorage("denc.wind.mood", defaultControlMode, readControlMode);
   const [preferences, setPreferences] = useLocalStorage("denc.wind.preferences", defaultPreferences, readWindPreferences);
   const [answers, setAnswers] = useLocalStorage("denc.transactions.answers", {}, readTransactionAnswers);
-  const { progress, current: currentProgress, save: saveProgress } = useLearningProgress();
   const [learningGoal, setLearningGoal] = useLocalStorage<CurriculumTopic | null>(
     "denc.learning.goal", null, (value) => readPathTopic(value) ?? null,
   );
@@ -109,15 +110,18 @@ export default function App() {
     onLessonCode: setLessonCode,
   };
 
+  function reportDemoOverruns() {
+    if (!preferences.budgetAlerts || preferences.assistantOff) return;
+    for (const { category } of overBudgetCategories) {
+      if (reportedOverruns.current.has(category)) continue;
+      reportedOverruns.current.add(category);
+      reactions.enqueue({ type: "budget", category });
+    }
+  }
+
   function navigate(nextPage: AppPage) {
     if (nextPage === page) return;
-    if (nextPage === "budget" && budgetView === "demo" && preferences.budgetAlerts && !preferences.assistantOff) {
-      for (const { category } of overBudgetCategories) {
-        if (reportedOverruns.current.has(category)) continue;
-        reportedOverruns.current.add(category);
-        reactions.enqueue({ type: "budget", category });
-      }
-    }
+    if (nextPage === "budget" && budgetView === "demo") reportDemoOverruns();
     if (nextPage === "profile") reactions.enqueue({ type: "profile", xp: getLearningSummary(progress).xp });
     if (nextPage !== "tasks") setPathArrival(undefined);
     setPage(nextPage);
@@ -143,7 +147,8 @@ export default function App() {
   const editEntry = (entry: LedgerEntry) => setPanel({ type: "ledger", entry });
 
   function chooseBudgetView(next: BudgetView) {
-    if (next === "personal" && budgetView === "demo") reactions.clearDemoEvents();
+    if (next === "demo") reportDemoOverruns();
+    else if (budgetView === "demo") reactions.clearDemoEvents();
     setBudgetView(next);
   }
 
@@ -243,7 +248,7 @@ export default function App() {
         {page === "home" && <HomePage mode={mode} preferences={preferences} reaction={reactions.active}
           panelOpen={Boolean(panel || chat || analysis)} conversationOpen={Boolean(chat || analysis)} pageVisible={pageVisible} motionReduced={motionReduced}
           onDismiss={reactions.dismiss} onChat={askWind} onSettings={openSettings}
-          onTransaction={openTransaction} onAnalysis={openAnalysis} personalEntries={budgetView === "personal" ? ledger.entries : undefined}
+          onTransaction={openTransaction} onAnalysis={openAnalysis} personalEntries={personalEntries}
           onAdd={addEntry} onEdit={editEntry} />}
         {page === "budget" && <BudgetPage mode={mode} preferences={preferences} motionReduced={motionReduced}
           onGoal={(goal) => openChat({ type: "goal", ...goal })} onTransaction={openTransaction} view={budgetView}
@@ -254,7 +259,8 @@ export default function App() {
           difficulty={difficulty} onStudy={openStudy} onAttempt={submitExercise} onDraft={saveDraft} arrival={pathArrival} onChat={openChat}
           position={pathPosition} intent={intent} onProgress={updateProgress}
           lessonCode={lessonAI && !preferences.assistantOff && lessonCode.trim().length >= 24 ? lessonCode.trim() : undefined} />}
-        {page === "profile" && <ProfilePage progress={progress} settings={settings} onStudy={openStudy} onBudget={() => navigate("budget")} />}
+        {page === "profile" && <ProfilePage progress={progress} settings={settings} demoBudget={budgetView === "demo"}
+          onStudy={openStudy} onBudget={() => navigate("budget")} />}
       </main>
       <BottomNavigation page={page} onNavigate={navigate} />
       {panel?.type === "settings" && (
@@ -281,6 +287,7 @@ export default function App() {
       )}
       {chat && !preferences.assistantOff && (
         <WindChat preferences={preferences} mode={mode} context={chat.context} initialMessage={chat.initialMessage} difficulty={difficulty}
+          personalEntries={personalEntries}
           motionReduced={motionReduced} pageVisible={pageVisible} onStudy={openStudy} onClose={() => setChat(undefined)}
           onAnalysis={openAnalysis} covered={Boolean(analysis)} />
       )}
