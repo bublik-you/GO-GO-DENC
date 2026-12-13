@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { createWindServer } from "../server/wind-service.mjs";
-import { nextWindMove, windActivity, windContour, windSilhouette } from "../src/wind/behavior/windBehavior.mjs";
+import { nextWindMove, windActivity, windContour, windHatAnchor, windSilhouette } from "../src/wind/behavior/windBehavior.mjs";
+import { checkActivity } from "../src/wind-knowledge/finance.mjs";
 import { classifyWindMessage, localWindLine, windFollowUp } from "../src/wind/behavior/windConversation.mjs";
 
 const origin = "https://wind.example.test";
@@ -28,6 +29,49 @@ async function openServer(t, options) {
 function replyText(reply = "Рост цен снижает покупательную способность.", conceptIds = ["inflation"]) {
   return Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify({ kind: "answer", reply, conceptIds }) }] }] });
 }
+
+test("lesson planning accepts only grounded concepts and shares the paid quota", async (t) => {
+  const calls = [];
+  const request = await openServer(t, { env: { ...env, WIND_DAILY_API_CALLS: "2" }, fetchApi: async (_url, init) => {
+    calls.push(JSON.parse(init.body));
+    const plan = calls.length === 1 ? { scene: 4, format: "open" } : { scene: 20, format: "open" };
+    return Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify(plan) }] }] });
+  } });
+  assert.equal((await request("/lesson-plan", { concepts: ["budget"], difficulty: 2 }, "wrong")).status, 401);
+  assert.equal((await request("/lesson-plan", { concepts: ["budget"], difficulty: 2, amount: 10 })).status, 400);
+  assert.equal((await request("/lesson-plan", { concepts: ["unknown"], difficulty: 2 })).status, 400);
+  assert.equal(calls.length, 0);
+  assert.deepEqual(await (await request("/lesson-plan", { concepts: ["budget", "reserve"], difficulty: 2 })).json(),
+    { scene: 4, format: "open" });
+  const payload = JSON.parse(calls[0].input);
+  assert.match(payload.references[0].summary, /Бюджет показывает/);
+  assert.deepEqual(Object.keys(payload).sort(), ["difficulty", "formats", "references", "scenes"]);
+  assert.equal(calls[0].store, false);
+  assert.equal((await request("/lesson-plan", { concepts: ["budget"], difficulty: 2 })).status, 502);
+  assert.equal((await request("/lesson-plan", { concepts: ["budget"], difficulty: 2 })).status, 429);
+  assert.equal(calls.length, 2);
+});
+
+test("multi-select rejects extra options and the open response uses an explicit self-check", () => {
+  const multiple = { kind: "multiple", options: ["a", "b", "c"], correct: [0, 2] };
+  assert.equal(checkActivity(multiple, [2, 0]), true);
+  assert.equal(checkActivity(multiple, [0, 1, 2]), false);
+  assert.equal(checkActivity(multiple, [0, 0]), false);
+  const open = { kind: "open", criteria: ["first", "second"], example: "Example" };
+  assert.equal(checkActivity(open, { text: "My response", criteria: [0, 1] }), null);
+  assert.equal(checkActivity(open, { text: "My response", reviewed: true, criteria: [1] }), false);
+  assert.equal(checkActivity(open, { text: "My response", reviewed: true, criteria: [0, 1] }), true);
+});
+
+test("the winter hat follows the changing contour above the eyes", () => {
+  const rest = windHatAnchor();
+  const moving = windHatAnchor(1, 18);
+  assert.notDeepEqual(rest, moving);
+  for (const point of [rest, moving, windHatAnchor(1, -18)]) {
+    assert.ok(point.x > 145 && point.x < 205);
+    assert.ok(point.y > 30 && point.y < 85);
+  }
+});
 
 test("the original and flying contours interpolate with the same SVG topology", () => {
   const commands = (path) => path.replace(/[.\d\s]/g, "");

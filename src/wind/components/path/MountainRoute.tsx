@@ -1,33 +1,52 @@
 import { useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
-import { Check, Flag, LockKeyhole } from "lucide-react";
-import { getTrailStatus, topicDetails, trailHighlights, trailPoints, trailSegments, trailSize, type TrailId } from "../../data/learningPath";
-import type { LearningProgress, TopicId } from "../../data/lessons";
+import { BookOpen, Check } from "lucide-react";
+import type { PathBlock } from "../../data/adaptiveContent";
+import type { AdaptivePath } from "../../data/adaptivePath";
+import { topicDetails } from "../../data/learningPath";
 
-const statusNames = { available: "Доступно", complete: "Пройдено", current: "Текущая тема", locked: "Есть условие" };
-const highlights = { start: trailHighlights[0], summit: trailHighlights[1] };
-const scrollKey = "denc.path.position";
+const scrollKey = "denc.path.position.adaptive";
+const width = 480;
+const lanes = [238, 290, 190, 264, 212];
 
-export function MountainRoute({ progress, current, selected, position, reduced, onChoose, scrollRef }: {
-  progress: LearningProgress; current?: TopicId; selected?: TrailId; position: RefObject<number | null>; reduced: boolean;
-  onChoose: (id: TrailId) => void; scrollRef: RefObject<HTMLDivElement | null>;
+export function MountainRoute({ blocks, path, current, position, reduced, onChoose, scrollRef }: {
+  blocks: PathBlock[]; path: AdaptivePath; current: string; position: RefObject<number | null>; reduced: boolean;
+  onChoose: (block: PathBlock) => void; scrollRef: RefObject<HTMLDivElement | null>;
 }) {
-  const first = useRef(current);
+  const previous = useRef<string | undefined>(undefined);
+  const height = Math.max(1060, 235 + blocks.length * 104);
+  const points = blocks.map((block, index) => {
+    const x = lanes[index % lanes.length];
+    return { block, x, y: height - 122 - index * 104, side: x >= width / 2 ? "left" : "right" };
+  });
+  const byId = new Map(points.map((point) => [point.block.id, point]));
+  const visited = new Set(path.history.map(({ id }) => id));
+  const recommended = new Set<string>();
+  const pending = [current];
+  while (pending.length) {
+    const id = pending.pop()!;
+    if (recommended.has(id)) continue;
+    recommended.add(id);
+    pending.push(...(byId.get(id)?.block.parents ?? []));
+  }
+
   useLayoutEffect(() => {
     const viewport = scrollRef.current;
     if (!viewport) return;
-    if (position.current === null) {
+    let restored = position.current;
+    if (previous.current === undefined && restored === null) {
       try {
-        const saved = localStorage.getItem(scrollKey);
-        if (saved !== null && Number.isFinite(Number(saved)) && Number(saved) >= 0) position.current = Number(saved);
-      } catch { /* Positions still persist across in-app navigation. */ }
+        const saved = JSON.parse(localStorage.getItem(scrollKey) ?? "null");
+        if (saved?.id === current && Number.isFinite(saved.top) && saved.top >= 0) restored = saved.top;
+      } catch { /* The route still opens at the current block. */ }
     }
-    if (position.current !== null) viewport.scrollTop = position.current;
-    else centerTrail(viewport, first.current ?? "summit", "instant");
+    const changed = Boolean(previous.current && previous.current !== current);
+    if (!changed && restored !== null) viewport.scrollTop = restored;
+    else centerTrail(viewport, current, changed && !reduced ? "smooth" : "instant");
+    previous.current = current;
     const save = () => {
       if (viewport.isConnected) position.current = viewport.scrollTop;
-      if (position.current === null) return;
-      try { localStorage.setItem(scrollKey, String(position.current)); }
-      catch { /* Storage is optional for the learning route. */ }
+      try { localStorage.setItem(scrollKey, JSON.stringify({ id: current, top: position.current })); }
+      catch { /* In-app navigation can still restore the position. */ }
     };
     viewport.addEventListener("scrollend", save);
     window.addEventListener("pagehide", save);
@@ -36,43 +55,47 @@ export function MountainRoute({ progress, current, selected, position, reduced, 
       viewport.removeEventListener("scrollend", save);
       window.removeEventListener("pagehide", save);
     };
-  }, [position, scrollRef]);
+  }, [current, position, reduced, scrollRef]);
 
   return (
     <div className="trail-scroll" ref={scrollRef}
       role="region" aria-label="Горный маршрут" tabIndex={0} onScroll={(event) => { position.current = event.currentTarget.scrollTop; }}>
-      <div className="trail-world" data-static={reduced || undefined}>
+      <div className="trail-world trail-world--adaptive" style={{ blockSize: height / 16 + "rem" }} data-static={reduced || undefined}>
         <div className="trail-clouds" aria-hidden="true" />
-        <svg className="trail-lines" viewBox={`0 0 ${trailSize.width} ${trailSize.height}`} preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="trail-light" x1="0" x2="0" y1="0" y2="1">
-              <stop stopColor="#fbe6a2" /><stop offset="1" stopColor="#d7ff50" />
-            </linearGradient>
-          </defs>
-          {trailSegments.map(({ to, line, branch }) => (
-            <g key={to} data-branch={branch || undefined} data-step={getTrailStatus(to, progress, current)} data-selected={to === selected || undefined}>
+        <svg className="trail-lines" viewBox={"0 0 " + width + " " + height} preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="trail-light" x1="0" x2="0" y1="0" y2="1">
+            <stop stopColor="#fbe6a2" /><stop offset="1" stopColor="#d7ff50" />
+          </linearGradient></defs>
+          {points.flatMap(({ block, x, y }) => block.parents.map((id) => {
+            const from = byId.get(id);
+            if (!from) return null;
+            const mid = (from.y + y) / 2;
+            const line = "M" + from.x + " " + from.y + "C" + from.x + " " + mid + " " + x + " " + mid + " " + x + " " + y;
+            const lit = recommended.has(id) && recommended.has(block.id);
+            return <g key={id + ":" + block.id} data-branch={!lit || undefined} data-selected={lit || undefined}>
               <path className="trail-line-halo" d={line} vectorEffect="non-scaling-stroke" />
               <path className="trail-line" d={line} vectorEffect="non-scaling-stroke" />
-            </g>
-          ))}
+            </g>;
+          }))}
         </svg>
-        <span className="trail-flag" aria-hidden="true"><Flag size={30} fill="currentColor" /></span>
-        {trailPoints.map(({ id, x, y, side, tier }) => {
-          const info = id === "start" || id === "summit" ? highlights[id] : topicDetails[id];
-          const label = "label" in info ? info.label : info.short;
-          const state = getTrailStatus(id, progress, current);
-          const Icon = state === "locked" ? LockKeyhole : info.icon;
-          const horizontal = x / trailSize.width * 100;
-          const coordinates = { "--trail-x": `${horizontal}%`, "--trail-y": `${y / trailSize.height * 100}%`,
+        {points.map(({ block, x, y, side }) => {
+          const complete = visited.has(block.id);
+          const next = block.id === current;
+          const Icon = block.id === "start" ? BookOpen : topicDetails[block.topic].icon;
+          const horizontal = x / width * 100;
+          const coordinates = { "--trail-x": horizontal + "%", "--trail-y": y / height * 100 + "%",
             "--trail-label-room": side === "left" ? horizontal : 100 - horizontal } as CSSProperties;
           return (
-            <button type="button" className="trail-marker" key={id} style={coordinates} data-trail-id={id} data-side={side}
-              data-step={state} data-selected={id === selected || undefined} aria-current={state === "current" ? "step" : undefined}
-              aria-label={label} aria-describedby={`trail-${id}-detail`} aria-haspopup="dialog" onClick={() => onChoose(id)}>
-              <span className="trail-marker-dot" aria-hidden="true">{state === "complete" && <Check size={12} strokeWidth={3} />}</span>
+            <button type="button" className="trail-marker" key={block.id} style={coordinates} data-trail-id={block.id}
+              data-side={side} data-step={next ? "current" : complete ? "complete" : "available"}
+              aria-current={next ? "step" : undefined} aria-label={block.title} aria-describedby={"trail-" + block.id + "-detail"}
+              aria-haspopup="dialog" onClick={() => onChoose(block)}>
+              <span className="trail-marker-dot" aria-hidden="true">{complete && <Check size={12} strokeWidth={3} />}</span>
               <span className="trail-marker-label">
                 <span className="trail-marker-icon"><Icon size={20} aria-hidden="true" /></span>
-                <span><strong>{label}</strong><small id={`trail-${id}-detail`}>{tier ? `Ур. ${tier} · ` : ""}{statusNames[state]}</small></span>
+                <span><strong>{block.title}</strong><small id={"trail-" + block.id + "-detail"}>
+                  {next ? complete ? "К повторению" : "Следующий шаг" : complete ? "Пройдено" : "Доступно"}
+                </small></span>
               </span>
             </button>
           );
@@ -82,8 +105,8 @@ export function MountainRoute({ progress, current, selected, position, reduced, 
   );
 }
 
-export function centerTrail(viewport: HTMLDivElement, id: TrailId, behavior: ScrollBehavior) {
-  const marker = viewport.querySelector<HTMLButtonElement>(`[data-trail-id="${id}"]`);
+export function centerTrail(viewport: HTMLDivElement, id: string, behavior: ScrollBehavior) {
+  const marker = viewport.querySelector<HTMLButtonElement>('[data-trail-id="' + id + '"]');
   if (!marker) return;
   viewport.scrollTo({ top: marker.offsetTop - viewport.clientHeight / 2, behavior });
   return marker;

@@ -2,6 +2,7 @@ import { profile } from "./profile";
 import { exerciseById, exercisesByTopic, scenarioById } from "../../wind-knowledge/catalog";
 import { readTaskDraft, type TaskDraft } from "../../wind-knowledge/taskState.mjs";
 import { readTraining, type Training } from "../../wind-knowledge/training";
+import { migrateAdaptivePath, readAdaptivePath, type AdaptivePath } from "./adaptivePath";
 
 export type Lesson = {
   id: string;
@@ -48,10 +49,9 @@ export const topics = {
 } satisfies Record<string, Topic>;
 
 export type TopicId = keyof typeof topics;
-export type LearningProgress = { completed: string[]; training: Training; drafts: Record<string, TaskDraft | undefined> };
+export type LearningProgress = { completed: string[]; training: Training; drafts: Record<string, TaskDraft | undefined>; path?: AdaptivePath };
 export type TopicStatus = "complete" | "available" | "locked";
 export const topicIds = Object.keys(topics) as TopicId[];
-export const topicCount = topicIds.length;
 
 const allLessons: Lesson[] = Object.values(topics).flatMap(({ lessons }): readonly Lesson[] => lessons);
 
@@ -86,7 +86,9 @@ export function readLearningProgress(value: unknown): LearningProgress {
       if (draft !== undefined) drafts[id] = draft;
     }
   }
-  return { completed: [...previous, ...knowledge], training, drafts };
+  const completed = [...previous, ...knowledge];
+  return { completed, training, drafts,
+    path: stored.path ? readAdaptivePath(stored.path) : migrateAdaptivePath(completed, training.results) };
 }
 
 export function getTopicProgress(id: TopicId, progress: LearningProgress) {
@@ -109,15 +111,14 @@ export function getTopicProgress(id: TopicId, progress: LearningProgress) {
 
 export function getLearningSummary(progress: LearningProgress) {
   const topicProgress = topicIds.map((id) => ({ id, ...getTopicProgress(id, progress) }));
-  const completedTopics = topicProgress.filter(({ status }) => status === "complete").length;
   const nextTopic = (topicProgress.find(({ next }) => next) ?? topicProgress.find(({ nextExercise }) => nextExercise))?.id;
   const xp = progress.completed.reduce((total, id) => total
-    + (exerciseById.get(id)?.reward ?? allLessons.find((lesson) => lesson.id === id)?.reward ?? 0), Number(profile.xp));
+    + (exerciseById.get(id)?.reward ?? allLessons.find((lesson) => lesson.id === id)?.reward ?? 0), profile.xp + (progress.path?.extraXP ?? 0));
   const achievements = [
     ...profile.achievements.filter(({ lesson }) => progress.completed.includes(lesson)),
     ...topicProgress.filter(({ mastered }) => mastered).map(({ id }) => ({
       id: `program-${id}`, title: topics[id].name, description: "Выполнены все задания темы",
     })),
   ];
-  return { xp, completedTopics, nextTopic, achievements };
+  return { xp, nextTopic, achievements };
 }

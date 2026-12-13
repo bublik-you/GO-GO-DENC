@@ -1,7 +1,7 @@
 import { Sparkles } from "lucide-react";
 import { getLearningLevel } from "../../data/profile";
 
-export function PathProgress({ xp, completedTopics, totalTopics }: { xp: number; completedTopics: number; totalTopics: number }) {
+export function PathProgress({ xp }: { xp: number }) {
   const { level, value, range, next } = getLearningLevel(xp);
   return (
     <section className="path-progress" aria-label="Прогресс обучения">
@@ -13,7 +13,7 @@ export function PathProgress({ xp, completedTopics, totalTopics }: { xp: number;
         <div><span>Уровень</span><strong>{level}</strong></div>
         <div className="path-level-track">
           <progress value={value} max={range} aria-label="Опыт до следующего уровня" aria-valuetext={`${xp} из ${next} XP`} />
-          <small>{completedTopics} из {totalTopics} тем</small>
+          <small>До следующего уровня {next - xp} XP</small>
         </div>
       </div>
     </section>

@@ -1,11 +1,13 @@
-import type { Ref } from "react";
-import { windSilhouette } from "../behavior/windBehavior.mjs";
+import { useContext, type Ref } from "react";
+import { ChristmasContext } from "../../seasonal/Christmas";
+import { windHatAnchor, windSilhouette } from "../behavior/windBehavior.mjs";
 import type { WindChatPhase, WindEffect, WindEmotion, WindGesture } from "../data/windReactions";
 
 const leftShoe = "M132 235C132 228 140 225 148 230L157 234C169 236 172 241 169 250C166 259 143 258 129 257C119 257 116 250 121 244C123 241 128 239 132 235Z";
 const rightShoe = "M216 238C214 230 223 225 230 230L239 235C251 236 263 240 264 248C264 257 248 259 232 256C218 254 210 249 216 238Z";
 const leftGlove = "M67 202C61 200 58 193 60 188C55 187 54 182 57 179C53 176 55 170 59 169C61 164 66 164 69 168L74 175C76 172 81 172 83 175C87 179 83 191 80 195C77 199 73 202 67 202Z";
 const rightGlove = "M297 139C294 133 297 126 299 121C301 117 305 118 307 121L307 113C307 108 312 106 315 110C317 106 322 108 323 112C327 110 331 114 330 119C333 120 334 124 331 128C326 143 312 149 303 145C300 144 298 141 297 139Z";
+const hatAnchor = windHatAnchor();
 
 function Eye({ side }: { side: "left" | "right" }) {
   return (
@@ -45,6 +47,7 @@ export function WindCharacter({ emotion = "calm", effect, revision, animated = t
   artRef?: Ref<SVGSVGElement>;
   animated?: boolean;
 }) {
+  const christmasMode = useContext(ChristmasContext);
   return (
     <svg ref={artRef} className="wind-illustration" viewBox="0 0 350 278" data-emotion={emotion} data-gesture={gesture} data-activity={activity} data-expression={expression}
       data-static={!animated || undefined} aria-hidden="true" focusable="false">
@@ -95,6 +98,11 @@ export function WindCharacter({ emotion = "calm", effect, revision, animated = t
             </g>
             <path data-wind-contour="edge" d={windSilhouette} className="wind-sticker-edge" />
             <path data-wind-contour="body" d={windSilhouette} fill="#c8ff00" stroke="#111" strokeWidth="5" />
+            {christmasMode && <g data-wind-hat="" transform={`translate(${hatAnchor.x} ${hatAnchor.y})`} stroke="#57312b" strokeWidth="2.1">
+              <path d="M-23 0C-17-12-9-24 5-28C14-32 25-26 27-16C13-19 10-10 15-4L18 2Z" fill="#b9433b" />
+              <path d="M-24-3Q-6-10 16-6Q22-5 20 1Q19 5 15 5Q-4 3-20 8Q-28 9-28 4Q-29 0-24-3Z" fill="#fffcf0" />
+              <circle cx="27" cy="-16" r="6.4" fill="#fffcf0" />
+            </g>}
             <path className="wind-body-shade" d="M85 166C91 192 124 198 155 190C181 202 220 202 248 187C278 189 293 176 302 158C300 183 275 201 250 198C228 212 185 214 156 203C123 213 92 202 82 184C78 177 79 169 85 166Z" fill="#a1d503" />
             <path d="M37 136c22 4 43-2 54-11m-3-25c14-1 22-10 32-15m82-12c15-3 28 0 37 6"
               fill="none" stroke="#377000" strokeWidth="3.5" />

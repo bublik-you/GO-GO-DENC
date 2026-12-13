@@ -1,0 +1,35 @@
+.seasonal-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: clip;
+  pointer-events: none;
+  contain: strict;
+}
+
+.seasonal-snow span {
+  position: absolute;
+  inset-block-start: 0;
+  inline-size: var(--flake-size);
+  block-size: var(--flake-size);
+  border-radius: 50%;
+  background: #fff;
+  opacity: var(--flake-opacity);
+  animation: seasonal-fall var(--flake-time) var(--flake-delay) linear infinite;
+}
+
+.seasonal-snow[data-paused] span { animation-play-state: paused; }
+.app-shell:has(> .seasonal-snow) > :is(header, main) { position: relative; z-index: 1; }
+
+@keyframes seasonal-fall {
+  from { transform: translate3d(0, -8px, 0); }
+  to { transform: translate3d(var(--flake-drift), calc(100dvh + 8px), 0); }
+}
+
+@media (max-width: 42rem) {
+  .seasonal-snow span:nth-child(2n) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-snow { display: none; }
+}

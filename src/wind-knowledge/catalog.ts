@@ -51,6 +51,8 @@ export const activityNames: Record<Exercise["activity"]["kind"], string> = {
   market: "Виртуальный рынок",
   exchange: "Учебная биржа",
   dialogue: "Диалог с WIND",
+  multiple: "Несколько ответов",
+  open: "Открытый вопрос",
 };
 
 export const exercisesByTopic = Object.fromEntries(

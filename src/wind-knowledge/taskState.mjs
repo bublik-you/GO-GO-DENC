@@ -45,6 +45,18 @@ export function readTaskDraft(activity, value, scenario) {
       const draft = inputText(value);
       return draft.trim() ? draft : undefined;
     }
+    case "multiple": {
+      if (!Array.isArray(value)) return;
+      const options = [...new Set(value.filter((index) => optionIndex(index, activity.options)))];
+      return options.length ? options : undefined;
+    }
+    case "open": {
+      const text = inputText(value?.text, 600);
+      if (!text.trim()) return;
+      const criteria = value?.reviewed === true && Array.isArray(value.criteria)
+        ? [...new Set(value.criteria.filter((index) => optionIndex(index, activity.criteria)))] : [];
+      return { text, reviewed: value?.reviewed === true, criteria };
+    }
     default:
       return optionIndex(value, activity.options) ? value : undefined;
   }

@@ -3,6 +3,7 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 import { createConceptSearch } from "../src/wind-knowledge/conceptSearch.mjs";
+import { lessonFormats, lessonScenes, readLessonPlan } from "../src/wind-knowledge/lessonPlan.mjs";
 import { classifyWindMessage, cleanWindText, localWindLine, windTextLimit } from "../src/wind/behavior/windConversation.mjs";
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
@@ -13,7 +14,7 @@ const instructions = read("./wind-v3.instructions.md");
 const defaultApi = "https://api.openai.com/v1";
 const minute = 60_000;
 const deploymentLimit = 200;
-const allowedRoutes = new Set(["/status", "/chat"]);
+const allowedRoutes = new Set(["/status", "/chat", "/lesson-plan"]);
 const modes = new Set(["supportive", "demanding", "maximum"]);
 const moods = ["answer", "clarify", "redirect"];
 
@@ -174,6 +175,35 @@ export function createWindServer({ env = process.env, fetchApi = globalThis.fetc
     return educationalReply(references, validMode);
   }
 
+  async function lessonPlan(input, signal) {
+    if (Object.keys(input).length !== 2 || !Number.isInteger(input.difficulty) || input.difficulty < 1 || input.difficulty > 5
+      || !Array.isArray(input.concepts) || !input.concepts.length || input.concepts.length > 3
+      || !input.concepts.every((id) => typeof id === "string" && byId.has(id))) {
+      throw new RequestError(400, "invalid_lesson_plan");
+    }
+    const references = [...new Set(input.concepts)].map((id) => byId.get(id));
+    const data = await provider("responses", {
+      model: env.WIND_TEXT_MODEL || "gpt-4.1-mini", store: false, max_output_tokens: 110,
+      instructions: "Choose an age-appropriate scenario and practice format for the verified Russian financial concepts. Return only the allowed indices and format. The app supplies facts, figures and answers from its library.",
+      input: JSON.stringify({ difficulty: input.difficulty, references: references.map(({ title, summary }) => ({ title, summary })),
+        scenes: lessonScenes.map((text, index) => ({ index, text })), formats: lessonFormats }),
+      text: { format: { type: "json_schema", name: "wind_lesson_plan", strict: true, schema: {
+        type: "object", properties: {
+          scene: { type: "integer", enum: lessonScenes.map((_, index) => index) },
+          format: { type: "string", enum: lessonFormats },
+        }, additionalProperties: false, required: ["scene", "format"],
+      } } },
+    }, signal);
+    const output = data.output?.flatMap((entry) => entry.content ?? []).find((entry) => entry.type === "output_text")?.text;
+    try {
+      if (typeof output === "string") {
+        const valid = readLessonPlan(JSON.parse(output));
+        if (valid) return valid;
+      }
+    } catch { /* The browser falls back to its verified lesson templates. */ }
+    throw new RequestError(502, "invalid_provider_plan");
+  }
+
   const server = createServer({ requestTimeout: 24_000, headersTimeout: 10_000 }, async (request, response) => {
     const origin = request.headers.origin;
     const route = request.url;
@@ -205,6 +235,7 @@ export function createWindServer({ env = process.env, fetchApi = globalThis.fetc
       rateLimit(remote);
       authenticate(request);
       const input = await bodyJson(request, 4096);
+      if (route === "/lesson-plan") return json(200, await lessonPlan(input, abort.signal));
       if (typeof input.text !== "string" || input.text.trim().length > windTextLimit || !input.text.trim()) throw new RequestError(400, "invalid_text");
       const turn = Number.isInteger(input.turn) && input.turn >= 0 ? Math.min(1000, input.turn) : 0;
       return json(200, await reply({ ...input, text: cleanWindText(input.text), turn }, abort.signal));

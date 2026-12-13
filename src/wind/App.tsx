@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { ChristmasContext, Snowfall, useChristmasMode } from "../seasonal/Christmas";
 import { readDifficulty } from "../wind-knowledge/catalog";
 import type { OnAttempt } from "../wind-knowledge/components/PracticeExercise";
 import { StudyDialog, type StudyEntry } from "../wind-knowledge/components/StudyDialog";
 import { recordAttempt } from "../wind-knowledge/training";
-import type { Difficulty } from "../wind-knowledge/types";
+import type { CurriculumTopic, Difficulty } from "../wind-knowledge/types";
 import type { WindChatContext } from "./behavior/localWind";
 import { AppHeader } from "./components/AppHeader";
 import { BottomNavigation, type AppPage } from "./components/BottomNavigation";
@@ -14,12 +15,14 @@ import { WindChat } from "./components/WindChat";
 import { FinancialAnalysisDialog } from "./components/finance/FinancialAnalysisDialog";
 import { LedgerBatchForm, LedgerEditForm } from "./components/finance/LedgerForm";
 import { overBudgetCategories } from "./data/budget";
-import type { LedgerEntry } from "./data/ledger";
-import { getLearningSummary, getTopicProgress, normalizeDraft, readLearningProgress, readLegacyLearningProgress, type LearningProgress, type Lesson } from "./data/lessons";
+import { localLedgerDate, summarizeLedger, type LedgerEntry } from "./data/ledger";
+import { readPathTopic, type LearningIntent } from "./data/adaptivePath";
+import { getLearningSummary, getTopicProgress, normalizeDraft, type LearningProgress, type Lesson } from "./data/lessons";
 import { readTransactionAnswers, type ExpenseCategory, type Transaction, type TransactionAnswer } from "./data/transactions";
 import { defaultControlMode, defaultPreferences, readControlMode, readWindPreferences, type ControlMode } from "./data/wind";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { useLedger } from "./hooks/useLedger";
+import { useLearningProgress } from "./hooks/useLearningProgress";
 import { useReducedMotion } from "./hooks/useReducedMotion";
 import { useWindReactions } from "./hooks/useWindReactions";
 import { usePageVisibility } from "./hooks/useWindPerformance";
@@ -52,13 +55,17 @@ export default function App() {
   const [mode, setMode] = useLocalStorage("denc.wind.mood", defaultControlMode, readControlMode);
   const [preferences, setPreferences] = useLocalStorage("denc.wind.preferences", defaultPreferences, readWindPreferences);
   const [answers, setAnswers] = useLocalStorage("denc.transactions.answers", {}, readTransactionAnswers);
-  const [progress, setProgress] = useLocalStorage<LearningProgress>(
-    "denc.learning.progress", readLegacyLearningProgress, readLearningProgress,
+  const { progress, current: currentProgress, save: saveProgress } = useLearningProgress();
+  const [learningGoal, setLearningGoal] = useLocalStorage<CurriculumTopic | null>(
+    "denc.learning.goal", null, (value) => readPathTopic(value) ?? null,
   );
-  const currentProgress = useRef(progress);
+  const [useBudgetForLearning, setUseBudgetForLearning] = useLocalStorage("denc.learning.useBudget", false, readBoolean);
+  const [lessonAI, setLessonAI] = useState(false);
+  const [lessonCode, setLessonCode] = useState("");
   const [difficulty, setDifficulty] = useLocalStorage<Difficulty>("denc.learning.difficulty", 2, readDifficulty);
   const [reduceMotion, setReduceMotion] = useLocalStorage("denc.app.reduceMotion", false, readBoolean);
   const motionReduced = useReducedMotion(reduceMotion);
+  const christmas = useChristmasMode();
   const pageVisible = usePageVisibility();
   const reactions = useWindReactions(mode, preferences, page === "home" && !panel && !chat && !analysis && pageVisible);
   const reportedOverruns = useRef(new Set<ExpenseCategory>());
@@ -90,6 +97,16 @@ export default function App() {
     onReduceMotion: setReduceMotion,
     difficulty,
     onDifficulty: setDifficulty,
+    christmasMode: christmas.mode,
+    onChristmasMode: christmas.setMode,
+    learningGoal: learningGoal ?? undefined,
+    onLearningGoal: (topic) => setLearningGoal(topic ?? null),
+    useBudgetForLearning,
+    onUseBudgetForLearning: setUseBudgetForLearning,
+    lessonAI,
+    onLessonAI: setLessonAI,
+    lessonCode,
+    onLessonCode: setLessonCode,
   };
 
   function navigate(nextPage: AppPage) {
@@ -155,9 +172,8 @@ export default function App() {
     if (answer !== "skip") reactions.enqueue({ type: "purchase", transaction, planned: answer === "planned" });
   }
 
-  function saveProgress(next: LearningProgress) {
-    currentProgress.current = next;
-    setProgress(next);
+  function updateProgress(change: (previous: LearningProgress) => LearningProgress) {
+    saveProgress(change(currentProgress.current));
   }
 
   function saveDraft(id: string, value: unknown) {
@@ -187,6 +203,7 @@ export default function App() {
     const drafts = { ...previous.drafts };
     if (correct) delete drafts[exercise.id];
     const next = {
+      ...previous,
       drafts, training: recordAttempt(previous.training, exercise.id, correct, Date.now()),
       completed: firstCompletion ? [...previous.completed, exercise.id] : previous.completed,
     };
@@ -205,8 +222,21 @@ export default function App() {
     setPathArrival({ topic, earned });
   }
 
+  const intent: LearningIntent = { difficulty, goal: learningGoal ?? undefined };
+  if (page === "tasks" && useBudgetForLearning && !preferences.assistantOff) {
+    const month = localLedgerDate().slice(0, 7);
+    const personal = summarizeLedger(ledger.entries.filter(({ date }) => date.startsWith(month)));
+    if (personal.expenseCount >= 3) {
+      const discretionary = personal.expenseCategories.filter(({ category }) => ["shopping", "cafe", "leisure"].includes(category))
+        .reduce((sum, item) => sum + item.cents, 0);
+      intent.budget = discretionary >= personal.expenses * .4 ? "habits" : "budget";
+    }
+  }
+
   return (
+    <ChristmasContext.Provider value={christmas.enabled}>
     <div className="app-shell" data-reduce-motion={reduceMotion || undefined} data-wind-hidden={!pageVisible || undefined}>
+      <Snowfall enabled={christmas.enabled} reduced={motionReduced} paused={!pageVisible} />
       <AppHeader onSettings={openSettings} xp={page === "home" ? getLearningSummary(progress).xp : undefined}
         onChat={page !== "home" && !preferences.assistantOff ? () => openChat() : undefined} />
       <main key={page} className="app-view">
@@ -221,7 +251,9 @@ export default function App() {
           onAnalysis={preferences.assistantOff ? undefined : openAnalysis} />}
         {page === "tasks" && <TasksPage progress={progress} mode={mode} preferences={preferences}
           motionReduced={motionReduced} chatOpen={Boolean(chat)} onCompleteLesson={completeLesson}
-          difficulty={difficulty} onStudy={openStudy} onAttempt={submitExercise} onDraft={saveDraft} arrival={pathArrival} onChat={openChat} position={pathPosition} />}
+          difficulty={difficulty} onStudy={openStudy} onAttempt={submitExercise} onDraft={saveDraft} arrival={pathArrival} onChat={openChat}
+          position={pathPosition} intent={intent} onProgress={updateProgress}
+          lessonCode={lessonAI && !preferences.assistantOff && lessonCode.trim().length >= 24 ? lessonCode.trim() : undefined} />}
         {page === "profile" && <ProfilePage progress={progress} settings={settings} onStudy={openStudy} onBudget={() => navigate("budget")} />}
       </main>
       <BottomNavigation page={page} onNavigate={navigate} />
@@ -255,5 +287,6 @@ export default function App() {
       {analysis && !preferences.assistantOff && <FinancialAnalysisDialog entries={ledger.entries} initialPeriod={analysis.period}
         onClose={() => setAnalysis(undefined)} />}
     </div>
+    </ChristmasContext.Provider>
   );
 }

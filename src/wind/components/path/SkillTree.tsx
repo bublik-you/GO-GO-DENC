@@ -1,10 +1,14 @@
 import { Check } from "lucide-react";
 import { topicDetails } from "../../data/learningPath";
 import { getTopicProgress, type LearningProgress, type TopicId } from "../../data/lessons";
+import { blocksFor, pathOf } from "../../data/adaptivePath";
 
 const branches: TopicId[] = ["investing", "taxes", "credit", "security", "budget", "savings", "banking", "habits"];
 
 export function SkillTree({ progress, onChoose }: { progress: LearningProgress; onChoose: (topic: TopicId) => void }) {
+  const path = pathOf(progress);
+  const completed = new Set(path.history.map(({ id }) => id));
+  const blocks = blocksFor(path).filter((block) => completed.has(block.id));
   return (
     <section className="skill-tree" aria-labelledby="skill-title">
       <div className="skill-tree-header"><h2 id="skill-title">Мой путь</h2><p>Дерево финансовых навыков</p></div>
@@ -24,13 +28,16 @@ export function SkillTree({ progress, onChoose }: { progress: LearningProgress; 
         <div className="skill-tree-grid">
           {branches.map((topic) => {
             const { icon: Icon, short } = topicDetails[topic];
-            const { finished, total, status } = getTopicProgress(topic, progress);
+            const { finished, status } = getTopicProgress(topic, progress);
+            const passed = blocks.filter((block) => block.topic === topic && block.id !== "start").length;
+            const earned = completed.has(topic) || status === "complete";
+            const label = passed ? "Блоков " + passed : "Заданий " + finished;
             return (
-              <button type="button" className="skill-point" key={topic} data-earned={status === "complete" || undefined} onClick={() => onChoose(topic)}
-                aria-label={`${short}, ${finished} из ${total}`}>
+              <button type="button" className="skill-point" key={topic} data-earned={earned || undefined} onClick={() => onChoose(topic)}
+                aria-label={short + ", " + label.toLocaleLowerCase("ru")}>
                 <Icon size={20} aria-hidden="true" />
-                <span>{short}<small>{finished} / {total}</small></span>
-                {status === "complete" && <Check size={14} aria-hidden="true" />}
+                <span>{short}<small>{label}</small></span>
+                {earned && <Check size={14} aria-hidden="true" />}
               </button>
             );
           })}

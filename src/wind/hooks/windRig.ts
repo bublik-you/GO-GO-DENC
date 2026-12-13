@@ -1,5 +1,5 @@
 import type { PointerEvent } from "react";
-import { windContour } from "../behavior/windBehavior.mjs";
+import { windContour, windHatAnchor } from "../behavior/windBehavior.mjs";
 
 export const restingWindPose = { x: 0, y: 0, roll: 0, sx: 1, sy: 1, tuck: 0, shape: 0, crest: 0 };
 
@@ -13,6 +13,11 @@ export function windRig(svg: SVGSVGElement) {
     if (shape !== lastShape || crest !== lastCrest) {
       const path = windContour(shape, crest);
       for (const element of contours) element.setAttribute("d", path);
+      const hat = svg.querySelector("[data-wind-hat]");
+      if (hat) {
+        const { x, y } = windHatAnchor(shape, crest);
+        hat.setAttribute("transform", `translate(${x} ${y})`);
+      }
       lastShape = shape;
       lastCrest = crest;
     }
