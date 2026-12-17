@@ -36,3 +36,10 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+      - run: npm run wind:standalone
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wind-mvp-preview
+          path: wind-preview/wind-alive.html
+          if-no-files-found: error
+          retention-days: 7
