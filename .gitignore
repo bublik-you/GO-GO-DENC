@@ -6,3 +6,10 @@ test-results/
 public/*.md
 /.env.wind
 /wind-preview/
+/.env
+/.env.*
+!/.env.example
+/data/
+/backups/
+*.sqlite*
+*.dump

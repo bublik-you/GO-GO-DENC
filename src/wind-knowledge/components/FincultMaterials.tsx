@@ -22,7 +22,7 @@ export function FincultReadings({ topic, concepts, exerciseId }: { topic?: Curri
   );
 }
 
-export function FincultCatalog({ initialTopic, onTopic }: { initialTopic?: CurriculumTopic; onTopic: (topic: CurriculumTopic) => void }) {
+export function FincultCatalog({ initialTopic, onTopic }: { initialTopic?: CurriculumTopic; onTopic?: (topic: CurriculumTopic) => void }) {
   const [kind, setKind] = useState<"articles" | "sections">("articles");
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState<CurriculumTopic | "">(initialTopic ?? "");
@@ -59,9 +59,9 @@ export function FincultCatalog({ initialTopic, onTopic }: { initialTopic?: Curri
         <ul className="fincult-list" aria-label={kind === "articles" ? "Статьи Финкульта" : "Подборки Финкульта"}>
           {results.slice(page * pageSize, (page + 1) * pageSize).map((item) => (
             <li key={item.slug}><ArticleLink item={item} />
-              <button type="button" className="knowledge-link-button" onClick={() => onTopic(topic || item.topics[0])}>
+              {onTopic && <button type="button" className="knowledge-link-button" onClick={() => onTopic(topic || item.topics[0])}>
                 Задания · {topicNames[topic || item.topics[0]]}
-              </button>
+              </button>}
             </li>
           ))}
         </ul>

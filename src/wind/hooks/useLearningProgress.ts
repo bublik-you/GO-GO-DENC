@@ -1,3 +1,4 @@
+import { profileStore, signedIn } from "../mvp/client";
 import { useEffect, useRef, useState } from "react";
 import { readInitialLearningProgress, readLearningProgress, type LearningProgress } from "../data/lessons";
 
@@ -9,15 +10,15 @@ const recordKey = "local-profile";
 
 function mirror(): Snapshot {
   try {
-    const raw = localStorage.getItem(progressKey);
-    if (raw !== null) return { progress: readLearningProgress(JSON.parse(raw)), savedAt: Number(localStorage.getItem(stampKey)) || 0 };
+    const raw = profileStore.getItem(progressKey);
+    if (raw !== null) return { progress: readLearningProgress(JSON.parse(raw)), savedAt: Number(profileStore.getItem(stampKey)) || 0 };
   } catch { /* Older records are still available through the normal migration. */ }
   return { progress: readInitialLearningProgress(), savedAt: 0 };
 }
 
 function writeMirror(snapshot: Snapshot) {
-  localStorage.setItem(progressKey, JSON.stringify(snapshot.progress));
-  localStorage.setItem(stampKey, String(snapshot.savedAt));
+  profileStore.setItem(progressKey, JSON.stringify(snapshot.progress));
+  profileStore.setItem(stampKey, String(snapshot.savedAt));
 }
 
 function put(database: IDBDatabase, snapshot: Snapshot) {
@@ -47,12 +48,13 @@ export function useLearningProgress() {
       setProgress(snapshot.progress);
       return true;
     }
-    const sync = (event: StorageEvent) => { if (event.key === stampKey) restore(mirror()); };
+    const sync = (event: StorageEvent) => { if (event.key === stampKey || event.key === null) restore(mirror()); };
     window.addEventListener("storage", sync);
     try {
       // Remember the starting XP even if the visitor leaves before their first lesson.
-      if (localStorage.getItem(progressKey) === null) writeMirror(initial);
+      if (profileStore.getItem(progressKey) === null) writeMirror(initial);
     } catch { /* IndexedDB can still store the profile. */ }
+    if (signedIn()) return () => window.removeEventListener("storage", sync);
     try {
       const request = indexedDB.open("denc-learning", 1);
       request.onupgradeneeded = () => request.result.createObjectStore(storeName);

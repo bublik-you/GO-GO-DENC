@@ -12,24 +12,28 @@
     "wind:api": "node server/wind-service.mjs",
     "wind:standalone": "node scripts/build-wind-standalone.mjs",
     "predev": "node scripts/copy-docs.mjs",
-    "prebuild": "node scripts/copy-docs.mjs"
+    "prebuild": "node scripts/copy-docs.mjs",
+    "mvp": "node --env-file-if-exists=.env server/mvp.mjs",
+    "mvp:backup": "node --env-file-if-exists=.env server/mvp-admin.mjs backup",
+    "mvp:metrics": "node --env-file-if-exists=.env server/mvp-admin.mjs metrics"
   },
   "dependencies": {
+    "@fontsource-variable/onest": "^5.3.1",
+    "d3": "^7.9.0",
+    "gsap": "^3.14.2",
+    "lucide-react": "^1.84.0",
+    "pg": "8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "gsap": "^3.14.2",
-    "d3": "^7.9.0",
-    "lucide-react": "^1.84.0",
-    "@fontsource-variable/onest": "^5.3.1",
     "read-excel-file": "^9.3.26"
   },
   "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "@types/d3": "^7.4.3",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "@types/d3": "^7.4.3",
-    "typescript": "~5.9.3",
-    "vite": "^7.2.2",
     "@vitejs/plugin-react": "^5.1.0",
-    "@playwright/test": "^1.56.1"
+    "typescript": "~5.9.3",
+    "vite": "^7.2.2"
   }
 }

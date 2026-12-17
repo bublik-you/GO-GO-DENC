@@ -1,8 +1,13 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { windPwa } from "./scripts/pwa.mjs";
+
+const proxy = { "/api": "http://127.0.0.1:8788" };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), windPwa()],
+  server: { proxy },
+  preview: { proxy },
   base: "./",
   build: {
     rollupOptions: {

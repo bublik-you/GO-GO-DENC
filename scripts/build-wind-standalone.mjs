@@ -18,7 +18,8 @@ try {
   const js = index.match(entrypoint)?.[1];
   if (!css || !js) throw new Error("Compiled standalone entry could not be found");
   const [style, content] = await Promise.all([readFile(join(stage, css), "utf8"), readFile(join(stage, js), "utf8")]);
-  const html = index.replace(stylesheet, () => `<style>\n${style}\n</style>`)
+  // A file opened from disk cannot request install metadata from a web server.
+  const html = index.replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g, "").replace(stylesheet, () => `<style>\n${style}\n</style>`)
     .replace(entrypoint, () => `<script type="module">\n${content.replace(/<\/script/gi, "<\\/script")}\n</script>`)
     .replace(/<link[^>]+href="[^"\n]*wind-mark\.svg"[^>]*>\s*/, "");
   await mkdir(resolve(output, ".."), { recursive: true });

@@ -1,299 +1,194 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ChristmasContext, Snowfall, useChristmasMode } from "../seasonal/Christmas";
-import { readDifficulty } from "../wind-knowledge/catalog";
-import type { OnAttempt } from "../wind-knowledge/components/PracticeExercise";
 import { StudyDialog, type StudyEntry } from "../wind-knowledge/components/StudyDialog";
-import { recordAttempt } from "../wind-knowledge/training";
-import type { CurriculumTopic, Difficulty } from "../wind-knowledge/types";
+import { readDifficulty } from "../wind-knowledge/catalog";
 import type { WindChatContext } from "./behavior/localWind";
 import { AppHeader } from "./components/AppHeader";
 import { BottomNavigation, type AppPage } from "./components/BottomNavigation";
 import { DialogSheet } from "./components/DialogSheet";
-import { SettingsPanel, type SettingsProps } from "./components/SettingsPanel";
-import { TransactionSheet } from "./components/TransactionSheet";
 import { WindChat } from "./components/WindChat";
 import { FinancialAnalysisDialog } from "./components/finance/FinancialAnalysisDialog";
 import { LedgerBatchForm, LedgerEditForm } from "./components/finance/LedgerForm";
-import { overBudgetCategories } from "./data/budget";
-import { localLedgerDate, summarizeLedger, type LedgerEntry } from "./data/ledger";
-import { readPathTopic, type LearningIntent } from "./data/adaptivePath";
-import { getLearningSummary, getTopicProgress, normalizeDraft, type LearningProgress, type Lesson } from "./data/lessons";
-import { readTransactionAnswers, type ExpenseCategory, type Transaction, type TransactionAnswer } from "./data/transactions";
-import { defaultControlMode, defaultPreferences, readControlMode, readWindPreferences, type ControlMode } from "./data/wind";
-import { useLocalStorage } from "./hooks/useLocalStorage";
+import { CoursePage } from "./course/CoursePage";
+import { courseSummary, initialCourse, migrateCourse, readCourse, type Course } from "./course/model";
+import { emptyPlan, financeHint, readFinancePlan } from "./data/financePlan";
+import type { LedgerEntry } from "./data/ledger";
+import { getLearningSummary } from "./data/lessons";
+import { defaultPreferences, readControlMode, readWindPreferences } from "./data/wind";
 import { useLedger } from "./hooks/useLedger";
 import { useLearningProgress } from "./hooks/useLearningProgress";
+import { useLocalStorage } from "./hooks/useLocalStorage";
 import { useReducedMotion } from "./hooks/useReducedMotion";
-import { useWindReactions } from "./hooks/useWindReactions";
 import { usePageVisibility } from "./hooks/useWindPerformance";
-import { BudgetPage, type BudgetView } from "./pages/BudgetPage";
+import { Account, type AccountAction } from "./mvp/Account";
+import { Breeze } from "./mvp/Breeze";
+import { attachSync, flush, getSyncError, profileStore, subscribeSync, track, type Session } from "./mvp/client";
+import { goals, initialLearner, readGames, readLearner, rewards } from "./mvp/model";
+import { Onboarding } from "./mvp/Onboarding";
+import { Profile, Preferences } from "./mvp/Profile";
+import { BudgetPage } from "./pages/BudgetPage";
 import { HomePage } from "./pages/HomePage";
-import { ProfilePage } from "./pages/ProfilePage";
-import { TasksPage, type PathArrival } from "./pages/TasksPage";
+import { PwaStatus } from "./pwa/PwaStatus";
+import { Simulator } from "./simulators/Simulator";
 
-type Panel =
-  | { type: "settings" }
-  | { type: "transaction"; transaction: Transaction }
-  | { type: "ledger"; entry?: LedgerEntry }
-  | { type: "study"; entry: StudyEntry; revision: number };
+const flag = (value:unknown) => value === true;
+type Panel = {type:"add";wallet?:string} | {type:"edit";entry:LedgerEntry} | {type:"study";entry:StudyEntry} | {type:"meet"|"settings"};
 
-const readBoolean = (value: unknown) => value === true;
-
-export default function App() {
+export default function App({initialSession}:{initialSession:Session}) {
+  const [session, setSession] = useState(initialSession);
   const [page, setPage] = useState<AppPage>("home");
-  const [panel, setPanel] = useState<Panel>();
-  const [chat, setChat] = useState<{ context?: WindChatContext; initialMessage?: string }>();
-  const [analysis, setAnalysis] = useState<{ period?: string }>();
-  const { progress, current: currentProgress, save: saveProgress } = useLearningProgress();
+  const [panel,setPanel] = useState<Panel>();
+  const [account,setAccount] = useState<AccountAction>();
+  const [chat,setChat] = useState<{text?:string;context?:WindChatContext}>();
+  const [analysis,setAnalysis] = useState<{period?:string;wallet?:string}>();
+  const [sim,setSim] = useState<0|1|2>();
+  const [autoStart,setAutoStart] = useState(false);
+  const { progress } = useLearningProgress();
   const ledger = useLedger();
-  const [savedBudgetView, setBudgetView] = useLocalStorage<BudgetView | null>(
-    "denc.budget.view", null, (value) => value === "personal" || value === "demo" ? value : null,
-  );
-  const budgetView = savedBudgetView ?? (ledger.entries.length || progress.startingXP === 0 ? "personal" : "demo");
-  const personalEntries = budgetView === "personal" ? ledger.entries : undefined;
-  const studyRevision = useRef(0);
-  const [pathArrival, setPathArrival] = useState<PathArrival>();
-  const pathPosition = useRef<number | null>(null);
-  const [mode, setMode] = useLocalStorage("denc.wind.mood", defaultControlMode, readControlMode);
-  const [preferences, setPreferences] = useLocalStorage("denc.wind.preferences", defaultPreferences, readWindPreferences);
-  const [answers, setAnswers] = useLocalStorage("denc.transactions.answers", {}, readTransactionAnswers);
-  const [learningGoal, setLearningGoal] = useLocalStorage<CurriculumTopic | null>(
-    "denc.learning.goal", null, (value) => readPathTopic(value) ?? null,
-  );
-  const [useBudgetForLearning, setUseBudgetForLearning] = useLocalStorage("denc.learning.useBudget", false, readBoolean);
-  const [lessonAI, setLessonAI] = useState(false);
-  const [lessonCode, setLessonCode] = useState("");
-  const [difficulty, setDifficulty] = useLocalStorage<Difficulty>("denc.learning.difficulty", 2, readDifficulty);
-  const [reduceMotion, setReduceMotion] = useLocalStorage("denc.app.reduceMotion", false, readBoolean);
-  const motionReduced = useReducedMotion(reduceMotion);
+  const [plan,setPlan] = useLocalStorage("denc.finance.plan",emptyPlan,readFinancePlan);
+  const [learner,setLearner] = useLocalStorage("denc.mvp.learner", () => {
+    const mode = readControlMode(JSON.parse(profileStore.getItem("denc.wind.mood") ?? "null"));
+    const base = initialLearner(mode);
+    if (progress.startingXP || progress.completed.length || progress.path?.history.length || ledger.entries.length) base.started = true;
+    return base;
+  }, readLearner);
+  const [preferences,setPreferences] = useLocalStorage("denc.wind.preferences",defaultPreferences,readWindPreferences);
+  const [enrich,setEnrich] = useLocalStorage("denc.learning.useBudget",false,flag);
+  const [analytics,setAnalytics] = useLocalStorage("denc.mvp.analytics",false,flag);
+  const [motion,setMotion] = useLocalStorage("denc.app.reduceMotion",false,flag);
+  const [course,setCourse] = useLocalStorage("denc.mvp.course",initialCourse,readCourse);
+  const [games,setGames] = useLocalStorage("denc.mvp.games",{done:[],report:""},readGames);
+  const [expiryTick, setExpiryTick] = useState(0);
+  const syncError = useSyncExternalStore(subscribeSync,getSyncError);
+  const reduced = useReducedMotion(motion);
+  const visible = usePageVisibility();
   const christmas = useChristmasMode();
-  const pageVisible = usePageVisibility();
-  const reactions = useWindReactions(mode, preferences, page === "home" && !panel && !chat && !analysis && pageVisible);
-  const reportedOverruns = useRef(new Set<ExpenseCategory>());
-  const visitLogged = useRef(false);
-
-  useEffect(() => {
-    if (visitLogged.current) return;
-    visitLogged.current = true;
-    try {
-      const current = Date.now();
-      const last = Number(localStorage.getItem("denc.wind.lastVisit"));
-      if (last > 0 && current - last > 86_400_000) reactions.enqueue({ type: "welcome" });
-      localStorage.setItem("denc.wind.lastVisit", String(current));
-    } catch { /* The assistant stays available without local storage. */ }
-  }, [reactions]);
-
-  function chooseMode(next: ControlMode) {
-    if (mode === next) return;
-    setMode(next);
-    reactions.enqueue({ type: "settings" });
-  }
-
-  const settings: SettingsProps = {
-    preferences,
-    reduceMotion,
-    mode,
-    onMode: chooseMode,
-    onPreference: (setting, checked) => setPreferences((previous) => ({ ...previous, [setting]: checked })),
-    onReduceMotion: setReduceMotion,
-    difficulty,
-    onDifficulty: setDifficulty,
-    christmasMode: christmas.mode,
-    onChristmasMode: christmas.setMode,
-    learningGoal: learningGoal ?? undefined,
-    onLearningGoal: (topic) => setLearningGoal(topic ?? null),
-    useBudgetForLearning,
-    onUseBudgetForLearning: setUseBudgetForLearning,
-    lessonAI,
-    onLessonAI: setLessonAI,
-    lessonCode,
-    onLessonCode: setLessonCode,
-  };
-
-  function reportDemoOverruns() {
-    if (!preferences.budgetAlerts || preferences.assistantOff) return;
-    for (const { category } of overBudgetCategories) {
-      if (reportedOverruns.current.has(category)) continue;
-      reportedOverruns.current.add(category);
-      reactions.enqueue({ type: "budget", category });
-    }
-  }
-
-  function navigate(nextPage: AppPage) {
-    if (nextPage === page) return;
-    if (nextPage === "budget" && budgetView === "demo") reportDemoOverruns();
-    if (nextPage === "profile") reactions.enqueue({ type: "profile", xp: getLearningSummary(progress).xp });
-    if (nextPage !== "tasks") setPathArrival(undefined);
-    setPage(nextPage);
-    window.scrollTo(0, 0);
-  }
-
-  const openSettings = () => setPanel({ type: "settings" });
-  const openStudy = (entry: StudyEntry = {}) => {
-    setChat(undefined);
-    setPanel({ type: "study", entry, revision: ++studyRevision.current });
-  };
+  const premium = session.subscription.premium && (!session.subscription.until || Date.parse(session.subscription.until) > Date.now());
+  const hint = enrich ? financeHint(ledger.entries,plan) : undefined;
+  const intent = {goal:learner.goal,interests:learner.interests,weak:learner.weak,level:learner.level,habit:hint?.topic,habitReason:hint?.reason};
+  const mergedCourse = useMemo(() => migrateCourse(course,progress.completed),[course,progress.completed]);
+  const summary = courseSummary(mergedCourse,intent,premium);
+  const legacy = getLearningSummary(progress);
+  const xp = legacy.xp + summary.xp + games.done.length * rewards.simulator;
+  const active = !preferences.assistantOff;
+  const difficulty = readDifficulty(learner.level);
   const closePanel = () => setPanel(undefined);
-  const openChat = (context?: WindChatContext) => {
-    if (!preferences.assistantOff) setChat({ context });
-  };
-  const askWind = (initialMessage?: string) => {
-    if (!preferences.assistantOff) setChat({ initialMessage });
-  };
-  const openAnalysis = (period?: string) => {
-    if (!preferences.assistantOff) setAnalysis({ period });
-  };
-  const addEntry = () => setPanel({ type: "ledger" });
-  const editEntry = (entry: LedgerEntry) => setPanel({ type: "ledger", entry });
+  const openChat = (text?:string,context?:WindChatContext) => {if(active)setChat({text,context});};
+  const openAnalysis = (period?:string,wallet?:string) => setAnalysis({period,wallet});
+  const showPremium = () => {track("premium_view");setAccount("premium");};
 
-  function chooseBudgetView(next: BudgetView) {
-    if (next === "demo") reportDemoOverruns();
-    else if (budgetView === "demo") reactions.clearDemoEvents();
-    setBudgetView(next);
+  useEffect(attachSync, []);
+  useEffect(() => {
+    if (!session.subscription.until || !premium) return;
+    const remaining = Date.parse(session.subscription.until) - Date.now();
+    const timer = window.setTimeout(() => setExpiryTick(expiryTick + 1), Math.min(remaining + 20, 2147483647));
+    return () => clearTimeout(timer);
+  }, [session.subscription.until,premium,expiryTick]);
+  useEffect(() => {
+    if (!analytics) return;
+    track("first_launch",true);
+    const date = new Date().toDateString();
+    try {
+      const prior = profileStore.getItem("denc.mvp.visitDate");
+      if (prior && prior !== date) track("return");
+      profileStore.setItem("denc.mvp.visitDate",date);
+    } catch { /* Optional visit metrics. */ }
+  }, [analytics]);
+  useEffect(() => { if (session.user) void flush(); }, [course, games, learner, ledger.entries, plan, preferences, session.user]);
+
+  function navigate(next:AppPage) {
+    setChat(undefined);
+    setPage(next);
+    if (next !== "tasks") setAutoStart(false);
+    window.scrollTo(0,0);
   }
 
-  function saveEntries(entries: LedgerEntry[]) {
-    if (!ledger.addBatch(entries)) return false;
-    chooseBudgetView("personal");
-    closePanel();
-    return true;
+  function startLesson() {navigate("tasks");setAutoStart(true);}
+  function openSimulator(id:0|1|2) {
+    if (id > 0 && !premium) showPremium();
+    else setSim(id);
+  }
+  function saveBatch(entries:LedgerEntry[]) {
+    const saved = ledger.addBatch(entries);
+    if (saved) track("first_operation",true);
+    return saved;
+  }
+  function updateCourse(next:Course) {
+    const nextSummary=courseSummary(next,intent,premium);
+    if(nextSummary.tasks > summary.tasks) track("task");
+    if(nextSummary.lessons) track("first_lesson",true);
+    if(nextSummary.freeComplete) track("free_complete",true);
+    setCourse(next);
+  }
+  function openStudy(entry:StudyEntry = {section:"library"}) {
+    setChat(undefined);setPanel({type:"study",entry});
   }
 
-  async function finishEntryChange(operation: Promise<boolean>) {
-    if (!await operation) return false;
-    setPanel((current) => current === panel ? undefined : current);
-    return true;
-  }
-
-  function openTransaction(transaction: Transaction) {
-    setPanel({ type: "transaction", transaction });
-    if (transaction.type === "income") reactions.enqueue({ type: "income", transaction });
-  }
-
-  function answerTransaction(transaction: Transaction, answer: TransactionAnswer) {
-    if (answers[transaction.id] === answer) return;
-    setAnswers((previous) => ({ ...previous, [transaction.id]: answer }));
-    reactions.clearPurchase(transaction.id);
-    if (answer !== "skip") reactions.enqueue({ type: "purchase", transaction, planned: answer === "planned" });
-  }
-
-  function updateProgress(change: (previous: LearningProgress) => LearningProgress) {
-    saveProgress(change(currentProgress.current));
-  }
-
-  function saveDraft(id: string, value: unknown) {
-    const previous = currentProgress.current;
-    const draft = normalizeDraft(id, value);
-    if (draft === undefined && !(id in previous.drafts)) return;
-    const drafts = { ...previous.drafts };
-    if (draft === undefined) delete drafts[id];
-    else drafts[id] = draft;
-    saveProgress({ ...previous, drafts });
-  }
-
-  function completeLesson(lesson: Lesson) {
-    const previous = currentProgress.current;
-    if (!lesson.exercise || previous.completed.includes(lesson.id)) return false;
-    const drafts = { ...previous.drafts };
-    delete drafts[lesson.id];
-    saveProgress({ ...previous, drafts, completed: [...previous.completed, lesson.id] });
-    reactions.enqueue({ type: "lesson", id: lesson.id, name: lesson.name });
-    return true;
-  }
-
-  const submitExercise: OnAttempt = (exercise, correct) => {
-    const previous = currentProgress.current;
-    const firstCompletion = correct && !previous.completed.includes(exercise.id);
-    const earned = firstCompletion ? exercise.reward : 0;
-    const drafts = { ...previous.drafts };
-    if (correct) delete drafts[exercise.id];
-    const next = {
-      ...previous,
-      drafts, training: recordAttempt(previous.training, exercise.id, correct, Date.now()),
-      completed: firstCompletion ? [...previous.completed, exercise.id] : previous.completed,
-    };
-    saveProgress(next);
-    if (!firstCompletion) return { earned, improved: false, topicComplete: false };
-    reactions.enqueue({ type: "lesson", id: exercise.id, name: exercise.title, difficult: exercise.difficulty >= 4 });
-    const before = getTopicProgress(exercise.topic, previous);
-    const after = getTopicProgress(exercise.topic, next);
-    const topicComplete = after.mastered && !before.mastered;
-    return { earned, improved: topicComplete || after.stage > before.stage, topicComplete };
-  };
-
-  function returnToPath(topic: PathArrival["topic"], earned: number) {
-    closePanel();
-    navigate("tasks");
-    setPathArrival({ topic, earned });
-  }
-
-  const intent: LearningIntent = { difficulty, goal: learningGoal ?? undefined };
-  if (page === "tasks" && useBudgetForLearning && !preferences.assistantOff) {
-    const month = localLedgerDate().slice(0, 7);
-    const personal = summarizeLedger(ledger.entries.filter(({ date }) => date.startsWith(month)));
-    if (personal.expenseCount >= 3) {
-      const discretionary = personal.expenseCategories.filter(({ category }) => ["shopping", "cafe", "leisure"].includes(category))
-        .reduce((sum, item) => sum + item.cents, 0);
-      intent.budget = discretionary >= personal.expenses * .4 ? "habits" : "budget";
-    }
-  }
-
-  return (
-    <ChristmasContext.Provider value={christmas.enabled}>
-    <div className="app-shell" data-reduce-motion={reduceMotion || undefined} data-wind-hidden={!pageVisible || undefined}>
-      <Snowfall enabled={christmas.enabled} reduced={motionReduced} paused={!pageVisible} />
-      <AppHeader onSettings={openSettings} xp={page === "home" ? getLearningSummary(progress).xp : undefined}
-        onChat={page !== "home" && !preferences.assistantOff ? () => openChat() : undefined} />
+  return <ChristmasContext.Provider value={christmas.enabled}>
+    <Breeze/>
+    <div className="app-shell m-shell" data-reduce-motion={motion || undefined} data-wind-hidden={!visible || undefined} data-page={page}>
+      <Snowfall enabled={christmas.enabled} reduced={reduced} paused={!visible}/>
+      <AppHeader onSettings={()=>setPanel({type:"settings"})} xp={learner.started?xp:undefined}
+        onChat={active&&page!=="home"?()=>openChat():undefined}/>
+      <PwaStatus/>
+      {syncError&&<aside className="m-sync" role="status">{syncError} <button className="m-text" onClick={()=>void flush()}>Повторить</button>
+        <button className="m-text" onClick={()=>setAccount("privacy")}>Скачать копию</button></aside>}
       <main key={page} className="app-view">
-        {page === "home" && <HomePage mode={mode} preferences={preferences} reaction={reactions.active}
-          panelOpen={Boolean(panel || chat || analysis)} conversationOpen={Boolean(chat || analysis)} pageVisible={pageVisible} motionReduced={motionReduced}
-          onDismiss={reactions.dismiss} onChat={askWind} onSettings={openSettings}
-          onTransaction={openTransaction} onAnalysis={openAnalysis} personalEntries={personalEntries}
-          onAdd={addEntry} onEdit={editEntry} />}
-        {page === "budget" && <BudgetPage mode={mode} preferences={preferences} motionReduced={motionReduced}
-          onGoal={(goal) => openChat({ type: "goal", ...goal })} onTransaction={openTransaction} view={budgetView}
-          onView={chooseBudgetView} entries={ledger.entries} onAdd={addEntry} onEdit={editEntry}
-          onAnalysis={preferences.assistantOff ? undefined : openAnalysis} />}
-        {page === "tasks" && <TasksPage progress={progress} mode={mode} preferences={preferences}
-          motionReduced={motionReduced} chatOpen={Boolean(chat)} onCompleteLesson={completeLesson}
-          difficulty={difficulty} onStudy={openStudy} onAttempt={submitExercise} onDraft={saveDraft} arrival={pathArrival} onChat={openChat}
-          position={pathPosition} intent={intent} onProgress={updateProgress}
-          lessonCode={lessonAI && !preferences.assistantOff && lessonCode.trim().length >= 24 ? lessonCode.trim() : undefined} />}
-        {page === "profile" && <ProfilePage progress={progress} settings={settings} demoBudget={budgetView === "demo"}
-          onStudy={openStudy} onBudget={() => navigate("budget")} />}
+        {page==="home"&&<HomePage learner={learner} summary={summary} xp={xp} active={active} reduced={reduced}
+          paused={Boolean(panel||chat||analysis||account||sim!==undefined)} visible={visible} onChat={openChat} onAnalysis={openAnalysis}
+          onStart={()=>setPanel({type:"meet"})} onSkip={()=>setLearner({...learner,started:true})} onLesson={startLesson}
+          onPlay={()=>openSimulator(0)} onSettings={()=>setPanel({type:"settings"})} remind={preferences.learningReminders}
+          hasReport={games.done.includes(0)}/>}
+        {page==="tasks"&&<CoursePage course={mergedCourse} intent={intent} premium={premium} reduced={reduced} xp={xp}
+          legacy={progress.completed} onChange={updateCourse} onLibrary={()=>openStudy()} onAsk={openChat} onPremium={showPremium}
+          autoStart={autoStart} onStarted={()=>setAutoStart(false)} onSimulator={openSimulator}/>}
+        {page==="budget"&&<BudgetPage entries={ledger.entries} plan={plan} onPlan={setPlan} premium={premium} onPremium={showPremium}
+          onAdd={wallet=>setPanel({type:"add",wallet})} onEdit={entry=>setPanel({type:"edit",entry})} onAnalysis={openAnalysis}/>}
+        {page==="profile"&&<Profile learner={learner} session={session} summary={summary} xp={xp} achievements={legacy.achievements}
+          games={games} plan={plan} onMeet={()=>setPanel({type:"meet"})} onSettings={()=>setPanel({type:"settings"})}
+          onBudget={()=>navigate("budget")} onAccount={setAccount} onPremium={showPremium}/>}
       </main>
-      <BottomNavigation page={page} onNavigate={navigate} />
-      {panel?.type === "settings" && (
-        <DialogSheet title="Настройки" className="dialog-sheet--settings" onClose={closePanel}><SettingsPanel {...settings} /></DialogSheet>
-      )}
-      {panel?.type === "transaction" && (
-        <TransactionSheet transaction={panel.transaction} preferences={preferences} mode={mode} answer={answers[panel.transaction.id]}
-          onAnswer={(answer) => answerTransaction(panel.transaction, answer)}
-          onStudy={openStudy} covered={Boolean(chat)} onChat={() => openChat({ type: "transaction", transaction: panel.transaction })}
-          onClose={closePanel} />
-      )}
-      {panel?.type === "ledger" && (
-        <DialogSheet title={panel.entry ? "Редактировать операцию" : "Добавить операции"} className="dialog-sheet--finance" onClose={closePanel}>
-          {panel.entry
-            ? <LedgerEditForm entry={panel.entry} onSave={(entry) => finishEntryChange(ledger.update(entry))}
-              onDelete={(id) => finishEntryChange(ledger.remove(id))} onCancel={closePanel} />
-            : <LedgerBatchForm onSave={saveEntries} onCancel={closePanel} />}
-        </DialogSheet>
-      )}
-      {panel?.type === "study" && (
-        <StudyDialog key={panel.revision} entry={panel.entry} difficulty={difficulty} onDifficulty={setDifficulty} onReturnToPath={returnToPath}
-          progress={progress} onAttempt={submitExercise} onDraft={saveDraft} motionReduced={motionReduced}
-          showWind={!preferences.assistantOff} onClose={closePanel} onChat={openChat} chatOpen={Boolean(chat)} />
-      )}
-      {chat && !preferences.assistantOff && (
-        <WindChat preferences={preferences} mode={mode} context={chat.context} initialMessage={chat.initialMessage} difficulty={difficulty}
-          personalEntries={personalEntries}
-          motionReduced={motionReduced} pageVisible={pageVisible} onStudy={openStudy} onClose={() => setChat(undefined)}
-          onAnalysis={openAnalysis} covered={Boolean(analysis)} />
-      )}
-      {analysis && !preferences.assistantOff && <FinancialAnalysisDialog entries={ledger.entries} initialPeriod={analysis.period}
-        onClose={() => setAnalysis(undefined)} />}
+      <BottomNavigation page={page} onNavigate={navigate}/>
+      {panel?.type==="meet"&&<Onboarding initial={learner} onClose={closePanel} onComplete={(next,start)=>{
+        setLearner(next);closePanel();
+        if (next.score!==undefined)track("diagnosis",true);
+        if (start)startLesson();
+      }}/>}
+      {panel?.type==="settings"&&<DialogSheet title="Настройки" className="dialog-sheet--settings" onClose={closePanel}>
+        <Preferences learner={learner} onLearner={setLearner} preferences={preferences} onPreferences={setPreferences}
+          enrich={enrich} onEnrich={setEnrich} analytics={analytics} onAnalytics={setAnalytics} motion={motion} onMotion={setMotion}
+          christmas={christmas} premium={premium} onPremium={()=>{closePanel();showPremium();}}/>
+      </DialogSheet>}
+      {panel?.type==="add"&&<DialogSheet title="Добавить операции" className="dialog-sheet--finance" onClose={closePanel}>
+        <LedgerBatchForm wallets={plan.wallets} walletId={panel.wallet} onCancel={closePanel}
+          onSave={entries=>{const ok=saveBatch(entries);if(ok) closePanel();return ok;}}/>
+      </DialogSheet>}
+      {panel?.type==="edit"&&<DialogSheet title="Редактировать операцию" className="dialog-sheet--finance" onClose={closePanel}>
+        <LedgerEditForm wallets={plan.wallets} entry={panel.entry} onCancel={closePanel}
+          onSave={async entry=>{const ok=await ledger.update(entry);if(ok)closePanel();return ok;}}
+          onDelete={async id=>{const ok=await ledger.remove(id);if(ok)closePanel();return ok;}}/>
+      </DialogSheet>}
+      {panel?.type==="study"&&<StudyDialog entry={panel.entry} readingsOnly difficulty={difficulty} onDifficulty={()=>{}}
+        progress={progress} onAttempt={()=>({earned:0,improved:false,topicComplete:false})} onDraft={()=>{}}
+        showWind={active} motionReduced={reduced} onClose={closePanel} onReturnToPath={()=>{closePanel();navigate("tasks");}}
+        chatOpen={Boolean(chat)} onChat={context=>openChat(undefined,context)}/>}
+      {sim!==undefined&&<Simulator key={sim} id={sim} premium={premium} reduced={reduced} onClose={()=>setSim(undefined)}
+        onComplete={report=>{
+          setGames(prev=>({done:prev.done.includes(sim)?prev.done:[...prev.done,sim],report}));track("simulator");
+        }} onNext={()=>{
+          setSim(undefined);navigate("tasks");
+          if(sim===0&&summary.freeComplete&&!premium)showPremium();
+        }}/>}
+      {chat&&active&&<WindChat preferences={preferences} mode={learner.tone} context={chat.context} initialMessage={chat.text}
+        difficulty={difficulty} personalEntries={enrich?ledger.entries:[]} motionReduced={reduced} pageVisible={visible}
+        onStudy={openStudy} onClose={()=>setChat(undefined)} onAnalysis={openAnalysis} covered={Boolean(analysis)}
+        onConfirm={entry=>saveBatch([entry])} onNavigate={navigate} onMessage={()=>{track("wind");track("wind_first",true);}}
+        aiAvailable={!!session.user&&session.ai} premium={premium} personality={learner.persona}
+        name={learner.name} goal={goals[learner.goal]} lastReport={games.report} allowHabits={enrich}/>}
+      {analysis&&<FinancialAnalysisDialog entries={ledger.entries} wallets={plan.wallets} initialPeriod={analysis.period} walletId={analysis.wallet}
+        onClose={()=>setAnalysis(undefined)}/>}
+      {account&&<Account key={account} action={account} session={session} analytics={analytics}
+        onUpdate={setSession} onClose={()=>setAccount(undefined)}/>}
     </div>
-    </ChristmasContext.Provider>
-  );
+  </ChristmasContext.Provider>;
 }

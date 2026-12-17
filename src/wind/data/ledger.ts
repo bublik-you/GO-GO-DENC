@@ -34,6 +34,8 @@ export type LedgerEntry = {
   date: string;
   category: LedgerCategory;
   description: string;
+  walletId?: string;
+  unplanned?: boolean;
 };
 
 const dateLabel = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -103,10 +105,14 @@ export function ledgerEntryName(entry: LedgerEntry) {
 
 export function readLedgerEntry(value: unknown): LedgerEntry | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { id, kind, cents, date, category, description } = value as Partial<LedgerEntry>;
+  const { id, kind, cents, date, category, description, walletId, unplanned } = value as Partial<LedgerEntry>;
   if (typeof id !== "string" || !id || !isEntryKind(kind) || !isCents(cents) || cents === 0
     || !isLedgerDate(date) || !isLedgerCategory(kind, category) || typeof description !== "string") return undefined;
-  return { id, kind, cents, date, category, description: description.trim().slice(0, 120) };
+  return {
+    id, kind, cents, date, category, description: description.trim().slice(0, 120),
+    ...(typeof walletId === "string" && /^[a-f0-9]{32}$/.test(walletId) ? { walletId } : {}),
+    ...(kind === "expense" && unplanned === true ? { unplanned } : {}),
+  };
 }
 
 export function newLedgerId() {

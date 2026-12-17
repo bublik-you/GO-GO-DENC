@@ -1,3 +1,4 @@
+import { profileStore, signedIn } from "../mvp/client";
 import { learningAchievements, legacyStartingXP } from "./profile";
 import { exerciseById, exercisesByTopic, scenarioById } from "../../wind-knowledge/catalog";
 import { readTaskDraft, type TaskDraft } from "../../wind-knowledge/taskState.mjs";
@@ -73,9 +74,9 @@ export function readInitialLearningProgress(): LearningProgress {
   let finishedHabits = false;
   try {
     // The presentation also stores the seasonal setting and can be visited independently.
-    const visited = Object.keys(window.localStorage).some((key) => key.startsWith("denc.") && key !== "denc.app.christmasMode");
-    if (visited) startingXP = legacyStartingXP;
-    finishedHabits = window.localStorage.getItem("denc.lessons.habits") === "true";
+    const visited = profileStore.keys().some((key) => key.startsWith("denc.") && key !== "denc.app.christmasMode");
+    if (!signedIn() && visited) startingXP = legacyStartingXP;
+    finishedHabits = profileStore.getItem("denc.lessons.habits") === "true";
   } catch {
     // Start with an empty profile when browser storage is unavailable.
   }

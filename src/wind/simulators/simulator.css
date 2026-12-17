@@ -1,0 +1,64 @@
+.dialog-sheet.sim-sheet {
+  inline-size: min(100%, 36rem);
+  max-block-size: min(94dvh, 52rem);
+  background: #f5f5ef;
+  color: #152820;
+}
+.sim-sheet .demo-label { color: #43664d; font-weight: 650; }
+.sim-content, .sim-panel { display: grid; gap: .75rem; min-inline-size: 0; }
+.sim-content { font-variant-numeric: tabular-nums; }
+.sim-wallet {
+  position: relative; isolation: isolate; overflow: hidden;
+  padding: .8rem 1rem; border-radius: 1rem;
+  display: flex; align-items: center; justify-content: space-between;
+  background: #12392d; color: #e2eddd; font-size: .83rem;
+}
+.sim-wallet::before, .sim-wallet::after {
+  content: ""; position: absolute; z-index: -1; right: -25%; top: -25%;
+  width: 90%; height: 130%; transform: rotate(-18deg); border: 1px solid #9ed5a138; border-radius: 50%;
+}
+.sim-wallet::after { transform: rotate(-28deg); top: -18%; }
+.sim-wallet strong { display: block; font-size: clamp(1.7rem, 7vw, 2.2rem); color: #c8ff00; letter-spacing: -.05em; }
+.sim-wallet strong[data-deficit="true"] { color: #ffb69e; }
+.sim-goal { display: block; margin-top: .3rem; }
+.sim-wallet .wind-illustration { inline-size: min(32%, 7.5rem); flex: none; }
+.sim-progress, .sim-progress div, .sim-actions { display: flex; align-items: center; gap: .7rem; }
+.sim-progress { color: #41604d; font-size: .8rem; font-weight: 680; }
+.sim-progress div { flex: 1; gap: .22rem; }
+.sim-progress i { flex: 1; height: .3rem; border-radius: .2rem; background: #d3ddce; }
+.sim-progress i[data-stage="done"] { background: #306a47; }
+.sim-progress i[data-stage="now"] { background: #8db822; }
+.sim-caption, .sim-other { color: #43604c; font-size: .9rem; }
+.sim-panel { animation: view-enter .2s ease-out; }
+.sim-panel h3 { font-size: 1.28rem; line-height: 1.15; letter-spacing: -.035em; outline: none; }
+.sim-panel p { margin: 0; line-height: 1.36; }
+.sim-panel .primary-button { margin-top: .3rem; }
+.sim-choice {
+  display: flex; justify-content: space-between; gap: .6rem; align-items: center;
+  font-size: .94rem; font-weight: 650; border: 1px solid #bdcebf;
+  background: #fff; padding: .78rem .9rem; border-radius: .75rem;
+  line-height: 1.26; min-block-size: 3.2rem; text-align: start;
+}
+.sim-choice b, .sim-detail b { display: flex; align-items: center; gap: .2rem; white-space: nowrap; color: #245c3a; }
+@media (hover: hover) { .sim-choice:hover { background: #eaf5d4; border-color: #709347; } }
+.sim-choice:active { background: #e3f8ac; }
+.sim-actions { flex-wrap: wrap; }
+.sim-actions button { min-block-size: 3rem; flex: 1; font-size: .89rem; white-space: nowrap; justify-content: center; }
+.sim-actions .primary-button { margin-top: 0; }
+.sim-other { padding: .8rem 1rem; border-left: .23rem solid #659219; background: #e8eee1; }
+.sim-other strong { display: block; color: #152820; margin-bottom: .3rem; }
+.sim-change { font-size: .91rem; font-weight: 650; color: #416239; }
+.sim-warning { color: #963c1c; font-weight: 590; font-size: .92rem; }
+.sim-detail { font-size: .89rem; }
+.sim-detail summary { padding-block: .8rem; cursor: pointer; font-weight: 680; }
+.sim-detail div { padding: .5rem 0; display: grid; grid-template-columns: 1fr auto; gap: .3rem; border-top: 1px solid #c6d3c6; }
+@media (min-width: 42rem) { .dialog-sheet.sim-sheet { inset: 0; margin: auto; } }
+@media (max-width: 23rem) {
+  .sim-sheet .sheet-surface { padding-inline: .8rem; }
+  .sim-panel, .sim-content { gap: .6rem; }
+  .sim-choice { padding-inline: .6rem; font-size: .88rem; }
+}
+.sim-flow { display: grid; justify-items: end; gap: .28rem; font-size: .86rem; }
+.sim-key { display: flex; gap: .3rem; align-items: center; color: #35584b; font-size: .83rem; }
+.sim-key svg + svg { margin-left: .5rem; }
+.sim-panel button:focus-visible { outline: 3px solid #41650c; outline-offset: 2px; }

@@ -1,3 +1,4 @@
+import { mainWallet, type Wallet } from "../../data/financePlan";
 import { ArrowDownLeft, ArrowUpRight, ChevronRight } from "lucide-react";
 import {
   formatCents, formatDelta, formatLedgerDate, formatLedgerMonth, getLedgerMonths, ledgerCategoryLabels,
@@ -18,7 +19,8 @@ export function LedgerTotals({ summary }: { summary: Summary }) {
 
 export function LedgerPeriod({ entries, value, onChange }: { entries: LedgerEntry[]; value: string; onChange: (month: string) => void }) {
   const months = getLedgerMonths(entries);
-  if (months.length < 2) return null;
+  if (value && !months.includes(value)) months.unshift(value);
+  if (months.length < 2 && !value) return null;
   return (
     <label className="finance-field finance-period">Период
       <select value={value} onChange={(event) => onChange(event.target.value)}>
@@ -29,17 +31,19 @@ export function LedgerPeriod({ entries, value, onChange }: { entries: LedgerEntr
   );
 }
 
-export function LedgerList({ entries, onEdit, dialog }: { entries: LedgerEntry[]; onEdit?: (entry: LedgerEntry) => void; dialog?: boolean }) {
+export function LedgerList({ entries, onEdit, dialog, wallets }: { wallets?: Wallet[]; entries: LedgerEntry[]; onEdit?: (entry: LedgerEntry) => void; dialog?: boolean }) {
   return (
     <ul className="transaction-list ledger-list">
       {entries.map((entry) => {
         const { id, kind, category, date, cents } = entry;
+        const wallet = wallets?.length ? wallets.find(({ id }) => id === entry.walletId) ?? mainWallet : undefined;
         const Icon = kind === "income" ? ArrowDownLeft : ArrowUpRight;
         const content = <>
           <span className={"ledger-direction ledger-direction--" + kind}><Icon size={20} aria-hidden="true" /></span>
           <span className="transaction-name">
             <strong>{ledgerEntryName(entry)}</strong>
-            <span>{entry.description ? ledgerCategoryLabels[category] : kind === "income" ? "Доход" : "Расход"}</span>
+            <span>{entry.description ? ledgerCategoryLabels[category] : kind === "income" ? "Доход" : "Расход"}
+              {wallet && <> · {wallet.name}</>}{entry.unplanned && " · Вне плана"}</span>
           </span>
           <span className="transaction-value">
             <strong className={kind === "income" ? "income" : undefined}>{formatDelta(kind === "income" ? cents : -cents)}</strong>
