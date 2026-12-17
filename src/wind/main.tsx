@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/onest";
 import App from "./App";
+import { bootstrap } from "./mvp/client";
 import "../seasonal/christmas.css";
 import "./styles/tokens.css";
 import "./styles/app.css";
@@ -15,8 +16,8 @@ import "./styles/alive.css";
 import "./styles/finance.css";
 import "./styles/adaptive.css";
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+import "./styles/mvp.css";
+
+const root = createRoot(document.getElementById("root")!);
+root.render(<div className="m-loading" role="status">Загружаю WIND…</div>);
+void bootstrap().then(session => root.render(<StrictMode><App initialSession={session}/></StrictMode>));

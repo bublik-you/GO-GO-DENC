@@ -162,8 +162,8 @@ svg { flex-shrink: 0; }
   isolation: isolate;
 }
 
-.nav-track[data-active="home"] { --offset: var(--slot); }
-.nav-track[data-active="tasks"] { --offset: calc(var(--slot) * 2); }
+.nav-track[data-active="tasks"] { --offset: var(--slot); }
+.nav-track[data-active="budget"] { --offset: calc(var(--slot) * 2); }
 .nav-track[data-active="profile"] { --offset: calc(var(--slot) * 3); }
 
 .nav-indicator {

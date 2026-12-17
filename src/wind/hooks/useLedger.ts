@@ -1,3 +1,4 @@
+import { profileStore } from "../mvp/client";
 import { useEffect, useState } from "react";
 import { readLedgerEntry, sortLedger, type LedgerEntry } from "../data/ledger";
 
@@ -11,10 +12,9 @@ function isLedgerKey(key: string) {
 
 function readGroups(): StoredGroup[] {
   const groups: StoredGroup[] = [];
-  for (let index = 0; index < localStorage.length; index++) {
-    const key = localStorage.key(index);
+  for (const key of profileStore.keys()) {
     if (!key || !isLedgerKey(key)) continue;
-    const item = localStorage.getItem(key);
+    const item = profileStore.getItem(key);
     if (item === null) continue;
     try {
       const value: unknown = JSON.parse(item);
@@ -61,7 +61,7 @@ export function useLedger() {
     const key = batchPrefix + first.id;
     try {
       // One write saves the whole batch. A retry of the same form reuses the same key.
-      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(batch));
+      if (profileStore.getItem(key) === null) profileStore.setItem(key, JSON.stringify(batch));
     } catch {
       return false;
     }
@@ -77,8 +77,8 @@ export function useLedger() {
         const next = replacement
           ? group.entries.map((entry) => entry.id === id ? replacement : entry)
           : group.entries.filter((entry) => entry.id !== id);
-        if (next.length === 0) localStorage.removeItem(group.key);
-        else localStorage.setItem(group.key, JSON.stringify(group.key.startsWith(entryPrefix) ? next[0] : next));
+        if (next.length === 0) profileStore.removeItem(group.key);
+        else profileStore.setItem(group.key, JSON.stringify(group.key.startsWith(entryPrefix) ? next[0] : next));
         return true;
       } catch {
         return false;

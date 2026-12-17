@@ -32,7 +32,7 @@ const bookIdeas = [
 
 export function KnowledgeLibrary({ showWind, sourceFilter, initialTopic, onConcept, onTopic }: {
   showWind: boolean; sourceFilter?: readonly string[]; initialTopic?: CurriculumTopic;
-  onConcept: (id: string) => void; onTopic: (topic: CurriculumTopic) => void;
+  onConcept: (id: string) => void; onTopic?: (topic: CurriculumTopic) => void;
 }) {
   const [selected, setSelected] = useState(0);
   const [view, setView] = useState<"articles" | "books">(sourceFilter?.length && !initialTopic ? "books" : "articles");

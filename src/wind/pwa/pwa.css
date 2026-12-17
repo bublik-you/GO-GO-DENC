@@ -1,0 +1,50 @@
+.wind-install, .wind-update, .wind-update button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  font: 600 .9rem/1.35 var(--font);
+}
+.wind-install {
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: .8rem;
+  padding: .7rem 1rem;
+  color: inherit;
+  min-height: 44px;
+}
+.wind-install-help { display: grid; gap: 1rem; line-height: 1.55; }
+.wind-update {
+  position: fixed;
+  inset-block-end: calc(var(--dock-clearance) + .25rem);
+  inset-inline: max(.75rem, env(safe-area-inset-left)) max(.75rem, env(safe-area-inset-right));
+  margin-inline: auto;
+  width: fit-content;
+  max-width: min(calc(100vw - 1.5rem), 32rem);
+  z-index: 20;
+  background: var(--ivory);
+  color: var(--ink);
+  padding: .4rem .3rem .4rem 1rem;
+  border-radius: 1rem;
+  box-shadow: var(--shadow-card);
+}
+.wind-update button {
+  background: transparent;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  padding: 0;
+}
+.wind-update button:not([aria-label]) {
+  padding: 0 .65rem;
+  border-radius: .75rem;
+  background: var(--accent);
+}
+
+/* viewport-fit=cover allows edge-to-edge backgrounds. Keep controls away
+   from the notch when the phone is held horizontally. */
+@media (orientation: landscape) and (max-height: 38rem) {
+  .app-shell, .bottom-nav, .dialog-sheet {
+    max-inline-size: calc(100% - 2 * max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
+  }
+}

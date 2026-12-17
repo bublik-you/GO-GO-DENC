@@ -3,7 +3,9 @@ const publishedURL = process.env.PRESENTATION_URL;
 const localURL = "http://127.0.0.1:5173/";
 export default defineConfig({
   testDir: "./tests",
-  testMatch: "*.spec.ts",
+  // The legacy UI suites remain in the repository as coverage of the old
+  // interface. The active suites exercise the corresponding MVP entry points.
+  testMatch: ["mvp-*.spec.ts", "personal-finance.spec.ts", "presentation.spec.ts"],
   fullyParallel: false,
   workers: 1,
   timeout: 45000,

@@ -74,7 +74,7 @@ export function localWindReply(question: string, mode: ControlMode, preferences:
   const local = (text: string, nextIntent = intent): LocalTurn => ({ reply: { text, conceptIds: [], source: "local" }, intent: nextIntent });
   if (intent === "urgent" || intent === "private") return { ...local(localWindLine(intent)), protected: true };
   if (/^(?:что было (?:сегодня|за сегодня)|сводка(?: за сегодня)?|отчет(?: за сегодня)?|сколько сегодня (?:потратил[аи]?|ушло))$/.test(clean)) {
-    if (!preferences.dailyReports) return local("Ежедневные сводки выключены. Историю можно открыть на главном экране.", "finance");
+    if (!preferences.dailyReports) return local("Ежедневные сводки выключены. Историю можно открыть в разделе «Финансы».", "finance");
     return local(personalEntries ? personalDailyReport(personalEntries) : windMessages.dailyReport, "finance");
   }
   if (context?.type === "transaction" && /^(?:(?:разбери|разобрать|обсуди) (?:эту )?(?:операцию|покупку)|(?:а )?сколько (?:еще )?осталось(?: в бюджете)?|а что с лимитом)$/.test(clean)) {
@@ -92,11 +92,11 @@ export function localWindReply(question: string, mode: ControlMode, preferences:
   if (intent === "app") {
     if (/(?:голос[а-я]*|микрофон)/.test(clean)) return local("С WIND можно переписываться здесь. Напиши вопрос внизу — я отвечу текстом.");
     if (/(?:какое задание|что пройти)/.test(clean) && preferences.offerTasks) {
-      return local(personalEntries ? "Загляни в «Задания». В блоке «Следующий шаг от WIND» есть тема для тебя." : windMessages.taskReply);
+      return local(personalEntries ? "Загляни в «Обучение». Я подобрал тебе следующий урок." : windMessages.taskReply);
     }
     if (/настрой|режим контрол/.test(clean)) return local("Открой «Настройки». Там можно выбрать режим контроля, выключить подсказки или уменьшить анимацию.");
     if (/профил|прогресс/.test(clean)) return local("Прогресс занятий и XP можно посмотреть во вкладке «Профиль».");
-    return local("В «Заданиях» находятся Финансовый путь и каталог уроков. В чате можно разобрать учебный пример или задать вопрос о бюджете.");
+    return local("В разделе «Обучение» есть древо навыков, симуляторы и библиотека. В чате можно разобрать учебный пример или задать вопрос о бюджете.");
   }
 
   const facet = windFollowUp(question);

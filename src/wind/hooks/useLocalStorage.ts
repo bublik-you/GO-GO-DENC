@@ -1,10 +1,11 @@
+import { profileStore } from "../mvp/client";
 import { useEffect, useState } from "react";
 
 export function useLocalStorage<T>(key: string, fallback: T | (() => T), read: (value: unknown) => T) {
   const [value, setValue] = useState(() => {
     const initial = () => typeof fallback === "function" ? (fallback as () => T)() : fallback;
     try {
-      const stored = window.localStorage.getItem(key);
+      const stored = profileStore.getItem(key);
       return stored === null ? initial() : read(JSON.parse(stored));
     } catch {
       return initial();
@@ -13,7 +14,7 @@ export function useLocalStorage<T>(key: string, fallback: T | (() => T), read: (
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(key, JSON.stringify(value));
+      profileStore.setItem(key, JSON.stringify(value));
     } catch {
       // The current session remains usable when storage is unavailable.
     }

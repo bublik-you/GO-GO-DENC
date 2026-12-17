@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const budgetButton = (page: Page) => page.getByRole("navigation", { name: "Основная навигация" })
-  .getByRole("button", { name: "Бюджет", exact: true });
+  .getByRole("button", { name: "Финансы", exact: true });
 
 async function enterOperation(form: Locator, entry: {
   kind: "Доход" | "Расход"; amount: string; date: string; category: string; label: string;
@@ -38,7 +38,6 @@ test("the budget saves several incomes and expenses together, then edits and rem
   await form.getByRole("button", { name: "Добавить расход", exact: true }).click();
   await enterOperation(row(4), { kind: "Расход", amount: "500", date: "2026-12-02", category: "Транспорт", label: "Метро" });
   await save.click();
-  await expect(page.getByRole("button", { name: "Мои операции", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+6 654,33 ₽");
   await expect(page.getByRole("progressbar", { name: "Продукты, доля расходов" })).toHaveAttribute("aria-valuetext", "82%");
   const history = page.getByRole("region", { name: "Личные операции" });
@@ -78,9 +77,7 @@ test("the budget saves several incomes and expenses together, then edits and rem
   await expect(history.getByText("Закупка на неделю")).toHaveCount(0);
   await expect(history.getByRole("listitem")).toHaveCount(3);
   await expect(page.getByRole("region", { name: "Личный бюджет" })).toContainText("+9 000 ₽");
-  await page.getByRole("button", { name: "Демо", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Доступный бюджет" })).toBeVisible();
-  await page.getByRole("button", { name: "Мои операции", exact: true }).click();
+  await budgetButton(page).click();
   await page.getByRole("button", { name: "Анализ WIND", exact: true }).click();
   const analysis = page.getByRole("dialog", { name: "Анализ WIND" });
   await expect(analysis.getByRole("button", { name: "Мои операции" })).toHaveAttribute("aria-pressed", "true");
@@ -97,7 +94,6 @@ test("previously saved individual operations remain editable", async ({ page }) 
   });
   await page.reload();
   await budgetButton(page).click();
-  await page.getByRole("button", { name: "Мои операции", exact: true }).click();
   const history = page.getByRole("region", { name: "Личные операции" });
   await history.getByRole("button", { name: /Прежняя запись/ }).click();
   const editor = page.getByRole("dialog", { name: "Редактировать операцию" });
@@ -110,7 +106,8 @@ test("previously saved individual operations remain editable", async ({ page }) 
 test("WIND analyzes multiple manually entered incomes and expenses in one step at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("./");
-  await page.getByRole("button", { name: "Написать WIND" }).click();
+  await page.getByRole("button", { name: "Пропустить", exact: true }).click();
+  await page.getByRole("button", { name: "Написать WIND", exact: true }).click();
   const chat = page.getByRole("dialog", { name: "Чат с WIND" });
   await chat.getByRole("button", { name: "Анализ WIND", exact: true }).click();
   const analysis = page.getByRole("dialog", { name: "Анализ WIND" });
@@ -161,12 +158,12 @@ test("WIND analyzes multiple manually entered incomes and expenses in one step a
   await expect(chat.getByRole("button", { name: "Анализ WIND" })).toBeFocused();
   await chat.getByRole("button", { name: "Закрыть" }).click();
   await budgetButton(page).click();
-  await page.getByRole("button", { name: "Мои операции", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Операций пока нет" })).toBeVisible();
 });
 
 test("CSV import reports skipped rows and clears out a previous report on replacement", async ({ page }) => {
   await page.goto("./");
+  await budgetButton(page).click();
   await page.getByRole("button", { name: "Анализ WIND", exact: true }).click();
   const analysis = page.getByRole("dialog", { name: "Анализ WIND" });
   await analysis.getByRole("button", { name: "Из файла", exact: true }).click();
@@ -195,6 +192,7 @@ test("CSV import reports skipped rows and clears out a previous report on replac
 
 test("XLSX uses the ruble settlement amount and can switch between sheets", async ({ page }) => {
   await page.goto("./");
+  await budgetButton(page).click();
   await page.getByRole("button", { name: "Анализ WIND", exact: true }).click();
   const analysis = page.getByRole("dialog", { name: "Анализ WIND" });
   await analysis.getByRole("button", { name: "Из файла", exact: true }).click();

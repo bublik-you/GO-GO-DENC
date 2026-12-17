@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChartNoAxesCombined, FileSpreadsheet, LockKeyhole } from "lucide-react";
+import { inWallet, mainWallet, type Wallet } from "../../data/financePlan";
 import { sortLedger, type LedgerEntry } from "../../data/ledger";
 import { readLedgerFile, type ImportedTable } from "../../data/ledgerImport";
 import { DialogSheet } from "../DialogSheet";
@@ -12,10 +13,12 @@ type Source = keyof typeof sources;
 type ImportState = { name: string; loading?: boolean; tables?: ImportedTable[]; error?: string };
 const template = "\uFEFFДата;Тип;Сумма;Категория;Описание\r\n2026-11-18;Доход;15000;Работа;Подработка\r\n2026-11-20;Расход;1200,50;Продукты;Продукты на неделю\r\n";
 
-export function FinancialAnalysisDialog({ entries, initialPeriod, onClose }: {
+export function FinancialAnalysisDialog({ entries, initialPeriod, onClose, wallets, walletId }: {
+  wallets?: Wallet[]; walletId?: string;
   entries: LedgerEntry[]; initialPeriod?: string; onClose: () => void;
 }) {
   const [source, setSource] = useState<Source>(entries.length ? "ledger" : "manual");
+  const [wallet, setWallet] = useState(walletId ?? "");
   const [period, setPeriod] = useState(initialPeriod ?? "");
   const [file, setFile] = useState<ImportState>();
   const [sheet, setSheet] = useState(0);
@@ -24,8 +27,8 @@ export function FinancialAnalysisDialog({ entries, initialPeriod, onClose }: {
   const reportRevision = useRef(0);
   const reportRef = useRef<HTMLElement>(null);
   const table = file?.tables?.[sheet];
-  const available = source === "ledger" ? entries : table?.entries ?? [];
-  const month = available.some(({ date }) => date.startsWith(period)) ? period : "";
+  const available = source === "ledger" ? inWallet(entries, wallet) : table?.entries ?? [];
+  const month = source === "ledger" || available.some(({ date }) => date.startsWith(period)) ? period : "";
   const selected = month ? available.filter(({ date }) => date.startsWith(month)) : available;
 
   useEffect(() => () => { request.current++; }, []);
@@ -79,9 +82,16 @@ export function FinancialAnalysisDialog({ entries, initialPeriod, onClose }: {
           ))}
         </div>
         <p className="finance-privacy"><LockKeyhole size={15} aria-hidden="true" /> Анализ выполняется в браузере.</p>
+        {source === "ledger" && !!wallets?.length && <label className="finance-field">Кошелёк для анализа
+          <select value={wallet} onChange={(event) => { setWallet(event.target.value); choosePeriod(""); }}>
+            <option value="">Все кошельки</option>
+            {[mainWallet, ...wallets].map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
+          </select>
+        </label>}
         {source === "ledger" && (
-          <p className="finance-muted">{entries.length
+          <p className="finance-muted">{selected.length
             ? "WIND возьмёт записи из твоего бюджета за выбранный период."
+            : entries.length ? "Здесь пока нет записей. Измени период или выбери другой источник."
             : "Личных операций в бюджете пока нет. Введи суммы вручную или выбери файл."}</p>
         )}
         <div hidden={source !== "manual"}>

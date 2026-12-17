@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Деньги на ветер",
+  "short_name": "WIND",
+  "lang": "ru",
+  "description": "Уроки финансовой грамотности, симуляторы и личный бюджет с WIND.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "theme_color": "#101f1b",
+  "background_color": "#101f1b",
+  "categories": ["education", "finance"],
+  "icons": [
+    { "src": "icons/wind-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/wind-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/wind-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

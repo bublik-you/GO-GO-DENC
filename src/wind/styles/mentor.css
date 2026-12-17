@@ -1,0 +1,59 @@
+.dialog-sheet--wind-chat .sheet-surface {
+  display: flex;
+  flex-direction: column;
+  max-block-size: min(calc(var(--chat-viewport, 100dvh) - 2rem), 47rem);
+  gap: .25rem;
+  padding-block-end: calc(.5rem + env(safe-area-inset-bottom, 0px));
+}
+.dialog-sheet--wind-chat .sheet-heading { margin-block-end: .3rem; gap: .45rem; }
+.dialog-sheet--wind-chat .wind-chat-top {
+  background: radial-gradient(ellipse at 50% 70%, #44653d, #19382e 60%, #102820);
+  border: none;
+  flex: 0 1 auto;
+  min-block-size: 4.2rem;
+  block-size: clamp(5.25rem, 16dvh, 8.6rem);
+}
+.dialog-sheet--wind-chat .wind-chat-figure {
+  block-size: 100%;
+  inline-size: auto;
+  aspect-ratio: 350/278;
+  min-block-size: 0;
+}
+.dialog-sheet--wind-chat .wind-chat-figure .wind-illustration { --canvas: #274731; }
+.dialog-sheet--wind-chat .sheet-surface .chat-log {
+  min-block-size: 6rem;
+  max-block-size: min(45dvh, 26rem);
+  overscroll-behavior: contain;
+  grid-template-columns: minmax(0, 1fr);
+  scroll-padding: .25rem;
+  gap: .7rem;
+  padding-inline: .2rem;
+}
+.dialog-sheet--wind-chat .chat-message--user .chat-message-content > p {
+  background: #19382e;
+  color: #fbfcf6;
+  border-end-end-radius: .25rem;
+}
+.dialog-sheet--wind-chat .chat-message--wind .chat-message-content > p { border-end-start-radius: .25rem; }
+.dialog-sheet--wind-chat .chat-message .chat-message-content > p { white-space: pre-line; }
+.mentor-source { color: var(--muted); font-size: .73rem; margin: .25rem 0 0 .45rem; }
+.mentor-proposal, .mentor-delete, .mentor-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.mentor-proposal { padding: .4rem; }
+.mentor-proposal small, .mentor-delete p { flex: 1 0 100%; color: var(--muted); }
+.mentor-delete { padding: .65rem; background: #f0efe2; border-radius: .7rem; font-size: .875rem; }
+.mentor-tools { justify-content: space-between; }
+.mentor-tools button { display: inline-flex; gap: .3rem; align-items: center; font-size: .8rem; }
+.dialog-sheet--wind-chat .chat-prompts { margin: 0; gap: .35rem; }
+.dialog-sheet--wind-chat .chat-form { margin-block-start: .25rem; min-block-size: 2.875rem; }
+.dialog-sheet--wind-chat .chat-form input { font-size: 1rem; }
+.wind-chat-connection input { accent-color: var(--moss); margin-inline-end: .4rem; }
+.dialog-sheet--wind-chat[data-compact] .sheet-surface { padding-block-start: .45rem; max-block-size: calc(var(--chat-viewport, 100dvh) - .8rem); }
+.dialog-sheet--wind-chat[data-compact] .chat-prompts { flex-wrap: nowrap; overflow-x: auto; flex-shrink: 0; }
+.dialog-sheet--wind-chat[data-compact] .chat-prompts button { white-space: nowrap; min-block-size: 2.25rem; }
+.dialog-sheet--wind-chat[data-compact] .sheet-surface .chat-log { min-block-size: 4rem; }
+@media (max-width: 24rem) {
+  .dialog-sheet--wind-chat .sheet-surface { padding-inline: .8rem; }
+  .dialog-sheet--wind-chat .sheet-heading h2 { font-size: 1.16rem; }
+  .mentor-proposal { padding-inline: 0; }
+  .mentor-proposal button { padding-inline: .5rem; }
+}

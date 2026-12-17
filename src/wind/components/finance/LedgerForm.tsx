@@ -4,15 +4,16 @@ import {
   defaultCategory, isLedgerCategory, isLedgerDate, ledgerCategories, localLedgerDate, newLedgerId,
   parseLedgerAmount, type EntryKind, type LedgerEntry,
 } from "../../data/ledger";
+import { mainWallet, type Wallet } from "../../data/financePlan";
 import { LedgerPeriod } from "./LedgerViews";
 
 type Draft = Omit<LedgerEntry, "cents"> & { amount: string };
 type FieldError = { field: "amount" | "date"; message: string };
-const storageError = "Браузер не смог сохранить операции. Проверь доступ к локальному хранилищу.";
-const editError = "Не удалось изменить запись. Проверь, есть ли она в истории и доступно ли хранилище браузера.";
+const storageError = "Не получилось сохранить операции. Проверь подключение и доступное место.";
+const editError = "Не удалось изменить запись. Проверь подключение и наличие записи в истории.";
 
-function newDraft(kind: EntryKind = "expense"): Draft {
-  return { id: newLedgerId(), kind, category: defaultCategory(kind), amount: "", date: localLedgerDate(), description: "" };
+function newDraft(kind: EntryKind = "expense", walletId?: string): Draft {
+  return { id: newLedgerId(), kind, walletId: walletId || undefined, category: defaultCategory(kind), amount: "", date: localLedgerDate(), description: "" };
 }
 
 function validateDraft({ amount, ...values }: Draft): { entry: LedgerEntry } | FieldError {
@@ -22,13 +23,14 @@ function validateDraft({ amount, ...values }: Draft): { entry: LedgerEntry } | F
   return { entry: { ...values, cents, description: values.description.trim() } };
 }
 
-function LedgerFields({ draft, onChange, error, focusAmount }: {
+function LedgerFields({ draft, onChange, error, focusAmount, wallets, manual }: {
+  wallets?: Wallet[]; manual?: boolean;
   draft: Draft; onChange: (draft: Draft) => void; error?: FieldError; focusAmount?: boolean;
 }) {
   const { id, kind, category, amount, date, description } = draft;
   const errorId = "ledger-error-" + id;
   function chooseKind(next: EntryKind) {
-    if (kind !== next) onChange({ ...draft, kind: next, category: defaultCategory(next) });
+    if (kind !== next) onChange({ ...draft, kind: next, category: defaultCategory(next), unplanned: undefined });
   }
   return (
     <>
@@ -55,10 +57,21 @@ function LedgerFields({ draft, onChange, error, focusAmount }: {
             {Object.entries(ledgerCategories[kind]).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
-        <label className="finance-field">Комментарий <span>(по желанию)</span>
+        <label className="finance-field">Комментарий
           <input autoComplete="off" maxLength={120} placeholder={kind === "income" ? "Например, подработка" : "Например, продукты на неделю"}
             value={description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
         </label>
+        {!!wallets?.length && <label className="finance-field">Кошелёк
+          <select value={draft.walletId ?? mainWallet.id}
+            onChange={(event) => onChange({ ...draft, walletId: event.target.value === mainWallet.id ? undefined : event.target.value })}>
+            {[mainWallet, ...wallets].map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>}
+        {!manual && kind === "expense" && <label className="finance-unplanned">
+          <input type="checkbox" checked={Boolean(draft.unplanned)}
+            onChange={(event) => onChange({ ...draft, unplanned: event.target.checked || undefined })} />
+          Покупка вне плана
+        </label>}
       </div>
       {error && <p id={errorId} className="finance-error" role="alert">{error.message}</p>}
     </>
@@ -70,13 +83,14 @@ function focusInvalidField(form: HTMLFormElement, id: string, field: FieldError[
   if (input instanceof HTMLInputElement) input.focus();
 }
 
-export function LedgerBatchForm({ onSave, onCancel, onChange, analysisPeriod }: {
+export function LedgerBatchForm({ onSave, onCancel, onChange, analysisPeriod, wallets, walletId }: {
+  wallets?: Wallet[]; walletId?: string;
   onSave: (entries: LedgerEntry[]) => boolean;
   onCancel?: () => void;
   onChange?: () => void;
   analysisPeriod?: { value: string; onChange: (month: string) => void };
 }) {
-  const [drafts, setDrafts] = useState(() => [newDraft()]);
+  const [drafts, setDrafts] = useState(() => [newDraft("expense", walletId)]);
   const [lastAdded, setLastAdded] = useState<string>();
   const [showErrors, setShowErrors] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -92,7 +106,7 @@ export function LedgerBatchForm({ onSave, onCancel, onChange, analysisPeriod }: 
   }
 
   function addRow(kind: EntryKind) {
-    const row = newDraft(kind);
+    const row = newDraft(kind, walletId);
     setLastAdded(row.id);
     setShowErrors(false);
     changeDrafts((previous) => [...previous, row]);
@@ -126,7 +140,7 @@ export function LedgerBatchForm({ onSave, onCancel, onChange, analysisPeriod }: 
                   <Trash2 size={17} aria-hidden="true" />
                 </button>
               </div>}
-              <LedgerFields draft={draft} focusAmount={lastAdded === draft.id}
+              <LedgerFields draft={draft} wallets={wallets} manual={Boolean(analysisPeriod)} focusAmount={lastAdded === draft.id}
                 error={showErrors && "field" in result ? result : undefined}
                 onChange={(next) => changeDrafts((previous) => previous.map((entry) => entry.id === next.id ? next : entry))} />
             </fieldset>
@@ -149,7 +163,8 @@ export function LedgerBatchForm({ onSave, onCancel, onChange, analysisPeriod }: 
   );
 }
 
-export function LedgerEditForm({ entry, onSave, onDelete, onCancel }: {
+export function LedgerEditForm({ entry, onSave, onDelete, onCancel, wallets }: {
+  wallets?: Wallet[];
   entry: LedgerEntry; onSave: (entry: LedgerEntry) => Promise<boolean>; onDelete: (id: string) => Promise<boolean>; onCancel: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => {
@@ -186,7 +201,7 @@ export function LedgerEditForm({ entry, onSave, onDelete, onCancel }: {
   return (
     <form className="ledger-form" onSubmit={save} noValidate>
       <fieldset className="ledger-draft-row" disabled={busy}>
-        <LedgerFields draft={draft} error={error} onChange={(next) => { setDraft(next); setError(undefined); setSaveFailed(false); }} />
+        <LedgerFields draft={draft} wallets={wallets} error={error} onChange={(next) => { setDraft(next); setError(undefined); setSaveFailed(false); }} />
       </fieldset>
       {saveFailed && <p className="finance-error" role="alert">{editError}</p>}
       {confirmDelete ? (

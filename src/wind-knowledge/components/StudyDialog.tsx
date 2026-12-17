@@ -28,7 +28,7 @@ const conceptKinds: Record<Concept["basis"], string> = {
 };
 
 function ConceptReading({ concept, onConcept, onPractice, showWind }: {
-  concept: Concept; onConcept: (id: string) => void; onPractice: () => void; showWind: boolean;
+  concept: Concept; onConcept: (id: string) => void; onPractice?: () => void; showWind: boolean;
 }) {
   const investment = concept.id === "stock" || concept.id === "bond";
   return (
@@ -48,7 +48,7 @@ function ConceptReading({ concept, onConcept, onPractice, showWind }: {
       <div className="knowledge-actions">{concept.related.map((id) => (
         <button type="button" key={id} onClick={() => onConcept(id)}>{conceptById.get(id)?.title}</button>
       ))}</div>
-      <button type="button" className="primary-button" onClick={onPractice}>Попробовать задание по теме</button>
+      {onPractice && <button type="button" className="primary-button" onClick={onPractice}>Попробовать задание по теме</button>}
       <Sources ids={concept.sources} />
       <FincultReadings concepts={[concept.id]} />
     </div>
@@ -135,12 +135,13 @@ function Situation({ onConcept }: { onConcept: (id: string) => void }) {
   );
 }
 
-export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttempt, onDraft, showWind, motionReduced, onClose, onReturnToPath, onChat, chatOpen }: {
+export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttempt, onDraft, showWind, motionReduced, onClose, onReturnToPath, onChat, chatOpen, readingsOnly = false }: {
   entry: StudyEntry; difficulty: Difficulty; onDifficulty: (difficulty: Difficulty) => void; progress: LearningProgress;
   onAttempt: OnAttempt; onDraft: (id: string, value: unknown) => void; showWind: boolean; motionReduced: boolean; onClose: () => void;
   onReturnToPath: (topic: CurriculumTopic, earned: number) => void;
   onChat: (context: WindChatContext) => void;
   chatOpen: boolean;
+  readingsOnly?: boolean;
 }) {
   const { training, completed } = progress;
   const initial = entry.exercise ? exerciseById.get(entry.exercise) : undefined;
@@ -209,18 +210,18 @@ export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttem
       className={`dialog-sheet--knowledge${section === "catalog" ? " dialog-sheet--task-module" : ""}`}>
       <div className="knowledge-stack" ref={content}>
         <nav className="knowledge-modes" aria-label="Форматы обучения">
-          {formats.map(([id, label]) => (
+          {formats.filter(([id]) => !readingsOnly || id === "explain" || id === "library").map(([id, label]) => (
             <button type="button" key={id} aria-pressed={section === id} onClick={() => {
               if (id === section) return;
               setSection(id); start([]);
             }}>{label}</button>
           ))}
         </nav>
-        <label className="knowledge-field knowledge-level">Сложность обучения
+        {!readingsOnly && <label className="knowledge-field knowledge-level">Сложность обучения
           <select value={difficulty} onChange={(event) => onDifficulty(readDifficulty(Number(event.target.value)))}>
             {Object.entries(levels).map(([value, label]) => <option key={value} value={value}>{value} · {label}</option>)}
           </select>
-        </label>
+        </label>}
         {section === "explain" && (
           <div className="knowledge-stack">
             <form className="knowledge-search" onSubmit={search}>
@@ -229,7 +230,7 @@ export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttem
               <button className="icon-button" type="submit" aria-label="Найти объяснение" disabled={!query.trim()}><Search size={20} /></button>
             </form>
             {concept && conceptPractice && <ConceptReading concept={concept} onConcept={openConcept}
-              onPractice={() => openExercise(conceptPractice)} showWind={showWind} />}
+              onPractice={readingsOnly ? undefined : () => openExercise(conceptPractice)} showWind={showWind} />}
             {additional.length > 0 && <div className="knowledge-actions">{additional.map(({ id, title }) => (
               <button type="button" key={id} onClick={() => openConcept(id)}>{title}</button>
             ))}</div>}
@@ -242,7 +243,7 @@ export function StudyDialog({ entry, difficulty, onDifficulty, progress, onAttem
         {section === "situation" && <Situation onConcept={openConcept} />}
         {section === "discussion" && <Discussion />}
         {section === "library" && <KnowledgeLibrary showWind={showWind} sourceFilter={entry.sources} initialTopic={topic || undefined}
-          onConcept={openConcept} onTopic={(value) => { setTopic(value); setSection("catalog"); }} />}
+          onConcept={openConcept} onTopic={readingsOnly ? undefined : (value) => { setTopic(value); setSection("catalog"); }} />}
         {section === "catalog" && (
           <div className="knowledge-stack">
             <label className="knowledge-field">Направление<select value={topic} onChange={(event) => setTopic(event.target.value as CurriculumTopic | "")}>
