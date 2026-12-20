@@ -258,7 +258,7 @@ export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, o
         {showWind && !focus && <div className="task-lesson-guide"><WindCharacter {...lessonPose(feedback?.correct, celebration)} /></div>}
         <div className="task-lesson-copy">
           <div className="knowledge-caption"><span>{activityNames[exercise.activity.kind]}</span><span>Уровень {exercise.difficulty} · {levels[exercise.difficulty]}</span></div>
-          <p>{exercise.situation}</p>
+          {exercise.situation&&<p>{exercise.situation}</p>}
           <TaskProgress value={done} total={total} label="Этапы упражнения" text={total === 1 ? done ? "Готово" : "1 этап" : `${done} из ${total} этапов`} />
         </div>
       </div>

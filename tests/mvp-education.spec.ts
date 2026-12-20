@@ -95,11 +95,14 @@ test("the other four models render and recalculate at phone width across Free an
   for(const entry of [
     {branch:/Основы экономики, пройдено/,lesson:"Что можно купить на те же деньги?",model:"Инфляция",coach:/Инфляция в год/,label:/Покупательная способность суммы/},
     {branch:/Основы экономики, пройдено/,lesson:"Почему меняются цены",model:"Спрос и предложение",coach:/Спрос/,label:/Равновесная цена/},
-    {branch:/Накопления и цели, пройдено/,lesson:"Как растёт вклад",model:"Сложный процент",coach:/Пополнение в месяц/,label:/Свои средства/},
-    {branch:/Личные финансы, пройдено/,lesson:"Что включить в стоимость кредита",model:"Сравнение кредитов",coach:/Ставка А в год/,label:/Предложение А/},
+    {branch:/Банки и вклады, пройдено/,lesson:"Как растёт вклад",model:"Сложный процент",coach:/Пополнение в месяц/,label:/Свои средства/},
+    {branch:/Кредиты и долги, пройдено/,lesson:"Что включить в стоимость кредита",model:"Сравнение кредитов",coach:/Ставка А в год/,label:/Предложение А/},
   ]){
     await clouds.getByRole("button",{name:entry.branch}).click();
-    await page.getByRole("dialog").getByRole("button",{name:new RegExp(entry.lesson.replace("?","\\?"))}).click();
+    const branch=page.getByRole("dialog");
+    const workshop=branch.locator(".library-workshop");
+    if(!await workshop.evaluate(el=>(el as HTMLDetailsElement).open)) await workshop.getByText("Практикум WIND",{exact:true}).click();
+    await branch.getByRole("button",{name:new RegExp(entry.lesson.replace("?","\\?"))}).click();
     const screen=page.getByRole("dialog",{name:entry.lesson,exact:true});
     await screen.getByRole("button",{name:"Попробовать модель"}).click();
     const model=screen.getByRole("region",{name:entry.model,exact:true});

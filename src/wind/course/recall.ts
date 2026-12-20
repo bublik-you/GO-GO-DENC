@@ -3,6 +3,7 @@ import { calculate } from "../../wind-knowledge/finance.mjs";
 import type { Exercise, Difficulty, Operation } from "../../wind-knowledge/types";
 import { localLedgerDate } from "../data/ledger";
 import type { Course, Lesson } from "./model";
+import { libraryLessonById } from "./library";
 import { applyExerciseTemplate,interactionFor } from "./practiceTemplates.mjs";
 import { recordSkill, type Format, type Skill } from "./skillProgress.mjs";
 
@@ -90,7 +91,39 @@ function numericalVariant(lesson:Lesson,target:Difficulty,n:number):Exercise | u
     hint:explanation, mistake:"Сверь порядок действий и проверь, какие числа относятся к вопросу." };
 }
 
+function libraryVariant(lesson:Lesson,skill:Skill|undefined):Exercise {
+  const count=skill?.attempts??0;
+  const difficulty=skill?.difficulty??lesson.difficulty??1;
+  const recent=new Set(skill?.history.slice(-4).map(row=>row.task));
+  const originals=lesson.tasks.map(id=>exerciseById.get(id)!);
+  const numeric=originals.find(task=>task.activity.kind==="calculator");
+  if(numeric?.activity.kind==="calculator" && (count%2===0 || difficulty>=3)) {
+    const activity=numeric.activity;
+    const factor=2+count%7;
+    // Keep percentages, periods and denominators unchanged. The variant
+    // starts from the same verified model with scaled quantities.
+    const multiplier=activity.operation==="weighted-share" ? 1 : factor;
+    const inputs=activity.inputs.map((input,index)=>({...input,value:(
+      activity.operation==="compound" || activity.operation==="divide" || activity.operation==="product" || activity.operation==="break-even"
+        ? index===0 : true
+    ) ? input.value*multiplier : input.value}));
+    if (activity.operation==="weighted-share") inputs[1].value+=5000*factor;
+    const expected=calculate(activity.operation,inputs.map(input=>input.value));
+    if(Number.isFinite(expected)&&expected>=0){
+      const prompt=activity.operation==="break-even"?"Сколько изделий нужно продать для безубыточности при этих затратах?":numeric.prompt;
+      return {...numeric,id:"recall-"+lesson.id+"-"+count,difficulty,
+        prompt,situation:"Повтори расчёт с новыми учебными данными.",
+        explanation:"При новых условиях результат — "+expected.toLocaleString("ru-RU")+" "+activity.unit+".",
+        activity:{...activity,inputs,expected},reward:0};
+    }
+  }
+  const eligible=originals.filter(exercise=>!recent.has(exercise.id));
+  const ranked=[...(eligible.length?eligible:originals)].sort((a,b)=>Math.abs(a.difficulty-difficulty)-Math.abs(b.difficulty-difficulty));
+  return {...ranked[0],reward:0};
+}
+
 export function reviewChoice(lesson:Lesson,skill:Skill|undefined):ReviewChoice {
+  if(libraryLessonById.has(lesson.id)) return {lesson,exercise:libraryVariant(lesson,skill)};
   const target=skill?.difficulty ?? 1;
   const number=skill?.attempts ?? 0;
   const templates=numericalVariant(lesson,target,number);

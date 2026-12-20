@@ -9,7 +9,7 @@ export type Source = {
   url: string;
   checkedOn: string;
   kind: "official" | "research" | "textbook" | "author";
-  status: "verified";
+  status: "verified" | "reviewed_reference";
 };
 
 export type Concept = {
