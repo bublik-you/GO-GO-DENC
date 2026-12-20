@@ -89,6 +89,12 @@ jobs:
             sleep 10
           done
           exit 1
+      - name: Verify the link to the owner version
+        env:
+          PRESENTATION_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          curl --fail --silent --show-error --retry 4 --retry-all-errors --max-time 10 "${PRESENTATION_URL%/}/latest/" -o /tmp/wind-latest.html
+          grep -Fq 'http-equiv="refresh" content="0;url=https://dengi-na-veter-wind.lesa80155.chatgpt.site/"' /tmp/wind-latest.html
       - name: Test both entry points on the public HTTPS site
         run: npm run test:e2e
         env:
