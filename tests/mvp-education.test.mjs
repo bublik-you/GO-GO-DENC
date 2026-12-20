@@ -82,3 +82,18 @@ test("WIND ADAPT is specific to the skill, and repeated or hinted answers provid
   assert.equal(readSkills(skills)[root].attempts,10);
   assert.deepEqual(readSkills({ "unknown":skills[root] }),{});
 });
+
+test("classification and ordering validate duplicate categories and distinct steps",async()=>{
+  const { applyExerciseTemplate, interactionFor } = await import("../src/wind/course/practiceTemplates.mjs");
+  const { gradeTask,readTaskDraft } = await import("../src/wind-knowledge/taskState.mjs");
+  const { readFileSync }=await import("node:fs");
+  const security=JSON.parse(readFileSync(new URL("../src/wind-knowledge/data/exercises/security.json",import.meta.url),"utf8"));
+  for (const [id,interaction] of [["security-signs-cards","sort"],["security-contact-order","sequence"]]){
+    const exercise=applyExerciseTemplate(security.find(item=>item.id===id)??{id});
+    assert.equal(interactionFor(id),interaction);
+    const answers=exercise.activity.pairs.map(row=>row.meaning);
+    assert.equal(gradeTask(exercise.activity,readTaskDraft(exercise.activity,answers)),true);
+    assert.equal(gradeTask(exercise.activity,[...answers].reverse()),false);
+    assert.equal(gradeTask(exercise.activity,answers.slice(0,1)),null);
+  }
+});

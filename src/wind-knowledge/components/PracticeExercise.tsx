@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { Check, CircleHelp, Flag, Lightbulb } from "lucide-react";
 import { WindCharacter } from "../../wind/components/WindCharacter";
 import { lessonPose } from "../../wind/data/windReactions";
-import { activityNames, levels, scenarioById } from "../catalog";
+import { activityNames, conceptById, levels, scenarioById } from "../catalog";
 import { parseNumber, roundMoney, scenarioTotals } from "../finance.mjs";
 import { gradeTask, readTaskDraft, taskStages, type StoryDraft, type TaskDraft } from "../taskState.mjs";
 import type { Activity, Exercise, Scenario } from "../types";
@@ -99,7 +99,8 @@ function ScenarioSteps({ scenario, draft, onChange }: { scenario: Scenario; draf
   );
 }
 
-function ActivityInput({ activity, value, onChange }: { activity: Activity; value?: TaskDraft; onChange: (value: unknown) => void }) {
+function ActivityInput({ activity, value, onChange, interaction }: { activity: Activity; value?: TaskDraft; onChange: (value: unknown) => void;
+  interaction?: "sort"|"sequence" }) {
   const name = useId();
   switch (activity.kind) {
     case "calculator":
@@ -129,13 +130,13 @@ function ActivityInput({ activity, value, onChange }: { activity: Activity; valu
     }
     case "cards": {
       const values = activity.pairs.map((_, index) => Array.isArray(value) ? String(value[index] ?? "") : "");
-      const meanings = activity.pairs.map(({ meaning }) => meaning).sort((a, b) => a.localeCompare(b, "ru"));
+      const meanings = [...new Set(activity.pairs.map(({ meaning }) => meaning))].sort((a, b) => a.localeCompare(b, "ru"));
       return (
-        <div className="knowledge-matches">{activity.pairs.map(({ term }, index) => (
+        <div className="knowledge-matches" data-interaction={interaction}>{activity.pairs.map(({ term }, index) => (
           <label className="knowledge-field" key={term}>{term}
             <select value={values[index]} onChange={(event) => {
               const next = [...values]; next[index] = event.target.value; onChange(next);
-            }}><option value="">Выбрать соответствие</option>{meanings.map((meaning) => <option key={meaning}>{meaning}</option>)}</select>
+            }}><option value="">{interaction === "sort" ? "Выбрать категорию" : interaction === "sequence" ? "Выбрать действие" : "Выбрать соответствие"}</option>{meanings.map((meaning) => <option key={meaning}>{meaning}</option>)}</select>
           </label>
         ))}</div>
       );
@@ -216,17 +217,23 @@ function ChoiceOptions({ name, kind, options, value, onChange }: {
   );
 }
 
-export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, onNext, nextLabel, showWind, motionReduced, onChat, guided = false, restored }: {
+export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, onNext, nextLabel, showWind, motionReduced, onChat, guided = false, restored, focus = false, mistakes = 0, onHint, interaction }: {
   exercise: Exercise; onAttempt: OnAttempt; onNext?: (outcome: AttemptOutcome) => void;
   nextLabel?: string; showWind: boolean; motionReduced: boolean;
   initialDraft?: TaskDraft; onDraft: (id: string, value: unknown) => void;
   onChat?: () => void;
   guided?: boolean;
   restored?: PracticeFeedback;
+  focus?: boolean;
+  mistakes?: number;
+  onHint?: () => void;
+  interaction?: "sort"|"sequence";
 }) {
   const [value, setValue] = useState(initialDraft);
   const [feedback, setFeedback] = useState<PracticeFeedback | undefined>(restored);
   const submitted = useRef(Boolean(restored));
+  const [tries,setTries]=useState(mistakes);
+  const corrected=focus&&feedback?.correct&&tries>0;
   const finished = Boolean(feedback?.correct || (guided && feedback));
   const activity = exercise.activity;
   const scenario = activity.kind === "story" ? scenarioById.get(activity.scenario) : undefined;
@@ -234,19 +241,21 @@ export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, o
   const { done, total } = taskStages(activity, value, feedback?.correct ?? false, scenario);
   const longScenario = (scenario?.steps.length ?? 0) > 5;
   const celebration = exercise.difficulty >= 4 || longScenario;
+  const coachExample = exercise.concepts.map(id=>conceptById.get(id)).find(concept=>concept?.example);
   const missedReason = activity.kind === "dialogue" && Array.isArray(value) && value[0] === activity.correct;
 
   function check(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitted.current || result === null) return;
     submitted.current = true;
+    if (!result) setTries(value=>value+1);
     setFeedback({ correct: result, ...onAttempt(exercise, result, value) });
   }
 
   return (
     <section className="knowledge-practice" data-format={exercise.activity.kind} data-exercise-id={exercise.id}>
       <div className="task-lesson-brief">
-        {showWind && <div className="task-lesson-guide"><WindCharacter {...lessonPose(feedback?.correct, celebration)} /></div>}
+        {showWind && !focus && <div className="task-lesson-guide"><WindCharacter {...lessonPose(feedback?.correct, celebration)} /></div>}
         <div className="task-lesson-copy">
           <div className="knowledge-caption"><span>{activityNames[exercise.activity.kind]}</span><span>Уровень {exercise.difficulty} · {levels[exercise.difficulty]}</span></div>
           <p>{exercise.situation}</p>
@@ -256,7 +265,7 @@ export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, o
       <form onSubmit={check}>
         <p className="knowledge-question">{exercise.prompt}</p>
         <fieldset className="knowledge-answer" disabled={finished}>
-          <ActivityInput activity={exercise.activity} value={value} onChange={(answer) => {
+          <ActivityInput activity={exercise.activity} value={value} interaction={interaction} onChange={(answer) => {
             submitted.current = false;
             setValue(readTaskDraft(activity, answer, scenario));
             onDraft(exercise.id, answer);
@@ -269,17 +278,24 @@ export function PracticeExercise({ exercise, initialDraft, onDraft, onAttempt, o
       </form>
       {feedback && (
         <div className="knowledge-feedback" data-correct={feedback.correct} role="status">
-          {feedback.correct ? <Check size={22} aria-hidden="true" /> : <CircleHelp size={22} aria-hidden="true" />}
+          {focus && showWind ? <div className="focus-response-wind" key={feedback.correct ? "correct" : tries}>
+            <WindCharacter {...lessonPose(feedback.correct, celebration || !!corrected)}
+              emotion={feedback.correct ? corrected ? "celebrate" : "happy" : tries>1?"curious":"thinking"}
+              gesture={feedback.correct ? "wave" : tries>1?"explain":undefined} animated={!motionReduced}/>
+          </div> : feedback.correct ? <Check size={22} aria-hidden="true" /> : <CircleHelp size={22} aria-hidden="true" />}
           <div>
             <strong>{activity.kind === "open" ? "Самопроверка записана" : feedback.correct
-              ? feedback.earned ? `Верно · +${feedback.earned} XP` : "Верно. Повторение записано"
+              ? feedback.earned ? `${corrected?"Получилось":"Верно"} · +${feedback.earned} XP` : "Верно. Повторение записано"
               : guided ? "Есть ошибка" : "Попробуй другой подход"}</strong>
-            <p>{feedback.correct ? exercise.explanation : missedReason ? `Первый выбор верен. Проверь, что он меняет в новой ситуации. ${exercise.hint}` : exercise.mistake}</p>
+            <p>{feedback.correct ? exercise.explanation : focus ? tries <= 1 ? exercise.hint : "Давай по шагам. " + exercise.hint : missedReason ? `Первый выбор верен. Проверь, что он меняет в новой ситуации. ${exercise.hint}` : exercise.mistake}</p>
             {feedback.earned > 0 && <TaskRewardFlight amount={feedback.earned} motionReduced={motionReduced} />}
           </div>
         </div>
       )}
-      {!feedback?.correct && <details className="knowledge-hint"><summary><Lightbulb size={17} aria-hidden="true" /> Подсказка</summary><p>{exercise.hint}</p></details>}
+      {focus && feedback && !feedback.correct && tries >= 2 && <details className="knowledge-hint" onToggle={event=>{if(event.currentTarget.open)onHint?.();}}>
+        <summary>Разобрать похожий шаг</summary><p>{coachExample?.example ?? exercise.hint}</p>
+      </details>}
+      {!feedback?.correct && <details className="knowledge-hint" onToggle={event=>{if(event.currentTarget.open)onHint?.();}}><summary><Lightbulb size={17} aria-hidden="true" /> Подсказка</summary><p>{exercise.hint}</p></details>}
       {finished && feedback && onNext && <button type="button" className="primary-button" onClick={() => onNext(feedback)}>
         {feedback.topicComplete ? "Вернуться на маршрут" : nextLabel ?? "Дальше"}
       </button>}

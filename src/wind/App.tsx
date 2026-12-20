@@ -125,7 +125,7 @@ export default function App({initialSession}:{initialSession:Session}) {
   }
 
   return <ChristmasContext.Provider value={christmas.enabled}>
-    <Breeze/>
+    {page!=="tasks"&&<Breeze/>}
     <div className="app-shell m-shell" data-reduce-motion={motion || undefined} data-wind-hidden={!visible || undefined} data-page={page}>
       <Snowfall enabled={christmas.enabled} reduced={reduced} paused={!visible}/>
       <AppHeader onSettings={()=>setPanel({type:"settings"})} xp={learner.started?xp:undefined}
