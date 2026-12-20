@@ -3,10 +3,14 @@ import type { TaskDraft } from "../../wind-knowledge/taskState.mjs";
 import { isLedgerDate, localLedgerDate } from "../data/ledger";
 import type { Intent, Topic } from "../mvp/model";
 import intro from "./intro.json";
+import type { ModelDraft } from "./Models";
+import config from "./education.config.json" with { type: "json" };
+import { lessonIds, root, unlockReason } from "./route.mjs";
+import { readSkills, recordSkill, type Attempt, type Skills } from "./skillProgress.mjs";
+export { root };
 
 export type Lesson = typeof intro[number];
 export const starters = intro;
-export const root = "budget-1";
 export const directions = {
   budget: "Личные финансы",
   economy: "Основы экономики",
@@ -16,7 +20,7 @@ export const directions = {
 } satisfies Record<Topic, string>;
 export const topics = Object.keys(directions) as Topic[];
 export const topicOf = (id: string) => id.split("-")[0] as Topic;
-export const lessonIds = topics.flatMap(topic => [1,2,3,4,5].map(level => topic + "-" + level));
+
 
 type Session = {
   step: number; // -1 for the introduction, then 0, 1, 2
@@ -24,6 +28,10 @@ type Session = {
   checked?: number;
   errors: number;
   earned: number;
+  attempts?: number;
+  hint?: boolean;
+  explore?: boolean;
+  modelDraft?: ModelDraft;
 };
 
 export type Course = {
@@ -35,11 +43,20 @@ export type Course = {
   practice?: Topic;
   days: string[];
   daily?: string;
+  skills: Skills;
 };
 
-export const initialCourse: Course = { done: [], solved: {}, sessions: {}, days: [] };
+export const initialCourse: Course = { done: [], solved: {}, sessions: {}, days: [], skills: {} };
 const count = (x: unknown) => typeof x === "number" && Number.isSafeInteger(x) && x >= 0 ? x : 0;
 const slot = (id: string, index: number) => id + "/" + index;
+
+function readModelDraft(data:unknown): ModelDraft|undefined {
+  const draft=data as Partial<ModelDraft>|null;
+  if (!draft?.values || typeof draft.values!=="object") return;
+  const values=Object.fromEntries(Object.entries(draft.values).slice(0,16).filter(([id,value])=>
+    /^[a-z]{2,20}$/.test(id) && typeof value==="number"&&Number.isFinite(value)));
+  return {values,method:draft.method==="declining"?"declining":"annuity"};
+}
 
 export function readCourse(value: unknown): Course {
   const raw = value as Partial<Course> | null;
@@ -56,6 +73,7 @@ export function readCourse(value: unknown): Course {
     if (!session || ![-1,0,1,2].includes(session.step)) continue;
     sessions[id] = {
       step: session.step, draft: session.draft, earned: count(session.earned), errors: count(session.errors),
+      attempts: count(session.attempts), hint: session.hint === true, explore: session.explore === true, modelDraft:readModelDraft(session.modelDraft),
       checked: session.checked === undefined || !solved[slot(id, session.step)] ? undefined : count(session.checked),
     };
   }
@@ -63,7 +81,7 @@ export function readCourse(value: unknown): Course {
     && [0,1,2].every(i => solved[slot(id, i)]));
   const recent = raw.recent && lessonIds.includes(raw.recent) && sessions[raw.recent] ? raw.recent : undefined;
   const days = Array.isArray(raw.days) ? [...new Set(raw.days.filter(isLedgerDate))].sort() : [];
-  return { done, solved, sessions, recent, days, daily: isLedgerDate(raw.daily) ? raw.daily : undefined,
+  return { done, solved, sessions, recent, days, skills:readSkills(raw.skills), daily: isLedgerDate(raw.daily) ? raw.daily : undefined,
     practice: raw.practice && topics.includes(raw.practice) ? raw.practice : undefined };
 }
 
@@ -89,10 +107,7 @@ export function migrateCourse(course: Course, legacy: string[], lessons = starte
 }
 
 export function available(course: Course, id: string, premium: boolean) {
-  if (id === root) return true;
-  if (!course.done.includes(root)) return false;
-  const level = Number(id.at(-1));
-  return level === 1 || (premium && course.done.includes(topicOf(id) + "-" + (level - 1)));
+  return !unlockReason(course.done,id,premium);
 }
 
 function recommend(course: Course, intent: Intent, premium: boolean) {
@@ -101,6 +116,8 @@ function recommend(course: Course, intent: Intent, premium: boolean) {
   const waiting = [course.recent, ...pending].find(id => id && course.sessions[id] && available(course, id, premium));
   if (waiting) return { id: waiting, reason: "В этом уроке сохранились твои ответы. Продолжим с последнего шага." };
   const byTopic = (topic?: Topic) => pending.find(id => topicOf(id) === topic);
+  const weakSkill = pending.find(id => course.skills[id]?.repair);
+  if (weakSkill) return { id: weakSkill, reason:"WIND предложит пошаговый разбор навыка, который пока требует практики." };
   const mistake = byTopic(course.practice);
   if (mistake) return { id: mistake, reason: "В прошлый раз здесь понадобилась ещё одна попытка. Закрепим навык на другом примере." };
   const habit = byTopic(intent.habit);
@@ -136,7 +153,7 @@ export function courseSummary(course: Course, intent: Intent, premium: boolean) 
   return {
     id, title, reason, xp, streak: streak(course.days), tasks: Object.keys(course.solved).length, lessons: course.done.length,
     freeComplete: starters.every(lesson => course.done.includes(lesson.id)),
-    byTopic: topics.map(topic => ({ title: directions[topic], topic, total: 5, done: course.done.filter(key => topicOf(key) === topic).length })),
+    byTopic: topics.map(topic => ({ title: directions[topic], topic, total: config.questsPerTrack, done: course.done.filter(key => topicOf(key) === topic).length })),
   };
 }
 
@@ -145,11 +162,17 @@ export function withSession(course: Course, id: string, patch: Partial<Session> 
   return { ...course, recent: id, sessions: { ...course.sessions, [id]: { ...previous, ...patch } } };
 }
 
-export function answer(course: Course, lesson: Lesson, correct: boolean, draft?: TaskDraft, legacy: string[] = []) {
+export function answer(course: Course, lesson: Lesson, correct: boolean, draft?: TaskDraft, legacy: string[] = [],
+  details?: Pick<Attempt, "difficulty"|"format"|"hint">) {
   const session = course.sessions[lesson.id];
   if (!session || session.step < 0 || session.checked !== undefined) return { course, earned: 0 };
-  if (!correct) return { course: withSession(course, lesson.id, { errors: session.errors + 1, draft }), earned: 0 };
   const task = lesson.tasks[session.step];
+  if (details) {
+    const skills = recordSkill(course.skills, lesson.id, { task, at:Date.now(), correct, review:false, ...details });
+    course = {...course, skills};
+  }
+  if (!correct) return { course: withSession(course, lesson.id, { errors: session.errors + 1,
+    attempts: (session.attempts ?? 0) + 1, draft }), earned: 0 };
   const key = slot(lesson.id, session.step);
   const solved = course.solved[key];
   const earned = solved || legacy.includes(task) ? 0 : exerciseById.get(task)!.reward;
@@ -164,7 +187,7 @@ export function answer(course: Course, lesson: Lesson, correct: boolean, draft?:
 export function advance(course: Course, id: string): Course {
   const session = course.sessions[id];
   if (!session || (session.step >= 0 && session.checked === undefined)) return course;
-  if (session.step < 2) return withSession(course, id, { step: session.step + 1, draft: undefined, checked: undefined });
+  if (session.step < 2) return withSession(course, id, { step: session.step + 1, draft: undefined, checked: undefined, attempts: 0, hint: false, explore: false });
   const sessions = { ...course.sessions };
   delete sessions[id];
   return { ...course, done: course.done.includes(id) ? course.done : [...course.done, id],

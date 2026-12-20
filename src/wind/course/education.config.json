@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "tracks": ["budget", "economy", "savings", "habits", "security"],
+  "questsPerTrack": 5,
+  "freeQuestsPerTrack": 1,
+  "freeSimulators": 1,
+  "reviewDays": [1, 3, 7, 14, 30, 60, 90],
+  "scores": { "distinct": 14, "firstTry": 7, "higherDifficulty": 4, "spaced": 8, "recentMistake": 4 },
+  "skills": {
+    "budget-1": "Управление бюджетом", "budget-2": "Доходы и расходы", "budget-3": "Личные финансы",
+    "budget-4": "Банковские продукты", "budget-5": "Управление долгом",
+    "economy-1": "Экономика", "economy-2": "Спрос и предложение", "economy-3": "Предпринимательство",
+    "economy-4": "Налоги", "economy-5": "Инвестиционная грамотность",
+    "savings-1": "Накопления", "savings-2": "Финансовые цели", "savings-3": "Ликвидность",
+    "savings-4": "Финансовая математика", "savings-5": "Реальная доходность",
+    "habits-1": "Финансовая психология", "habits-2": "Сравнение цен", "habits-3": "Невозвратные затраты",
+    "habits-4": "Проверка суждений", "habits-5": "Планирование покупки",
+    "security-1": "Финансовая безопасность", "security-2": "Проверка сообщений", "security-3": "Защита устройства",
+    "security-4": "Оспаривание списания", "security-5": "Восстановление доступа"
+  }
+}
