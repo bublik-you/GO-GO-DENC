@@ -114,9 +114,9 @@ export function Account({action,session,onUpdate,onClose,analytics}:{
         {sub.premium?<><p role="status">Тестовый Premium активен до {new Date(sub.until!).toLocaleDateString("ru-RU")}. Реальных списаний нет.</p>
           {sub.renew?<button className="outline-button" disabled={busy} onClick={()=>subscription("cancel")}>Отключить автопродление</button>:<p>Автопродление отключено. При переходе на Free твои записи останутся доступны.</p>}
         </>:<>
-          <ul className="m-benefits">{["Все 25 уроков и 75 заданий в пяти направлениях","Ещё две игры — «Хочу или надо» и «Путь к финансовой цели»",
+          <ul className="m-benefits">{["20 дополнительных квестов практикума и 60 заданий","Ещё две игры — «Хочу или надо» и «Путь к финансовой цели»",
             "Настройка характера WIND и расширенная история чата","Подробный анализ расходов и привычек",...(session.ai?["Увеличенный лимит обращений к ИИ"]:[])].map(item=><li key={item}><Check size={18}/>{item}</li>)}</ul>
-          <p>В Free остаются 5 уроков, 15 заданий, симулятор «Доживи до зарплаты» и весь твой финансовый журнал.</p>
+          <p>В Free доступны 120 уроков образовательной базы, 5 вводных квестов практикума, симулятор «Доживи до зарплаты» и весь твой финансовый журнал.</p>
           {!hasServer()?offline:!user?<button className="primary-button" onClick={()=>change("login")}>Войти для заявки</button>:<>
             {sub.requested?<p role="status" className="m-response">Заявка на Premium сохранена. Списаний нет.</p>:
               <button disabled={busy} className="primary-button" onClick={()=>subscription("request")}>Оставить заявку без оплаты</button>}

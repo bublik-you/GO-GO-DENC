@@ -1,8 +1,10 @@
 import config from "./education.config.json" with { type: "json" };
+import { lessonIds } from "./route.mjs";
+const valid = new Set(lessonIds);
 
 const dayMs = 86_400_000;
 const maxHistory = 48;
-const valid = new Set(Object.keys(config.skills));
+
 const tags = new Set(["choice", "multiple", "match", "sequence", "sort", "number", "allocation", "story", "model", "compare", "error", "other"]);
 const level = number => Math.min(5, Math.max(1, number));
 const safeTime = value => Number.isSafeInteger(value) && value >= 0 && value <= 8.64e15;

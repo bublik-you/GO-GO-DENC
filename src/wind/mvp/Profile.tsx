@@ -48,8 +48,8 @@ export function Profile({learner,session,summary,xp,games,plan,achievements,onMe
         {medals.length ? <ul className="m-medals">{[...new Set(medals)].map(title=><li key={title}><Medal size={17}/>{title}</li>)}</ul>:
           <p>Пройди первый урок или симулятор, чтобы получить награду.</p>}
         <details><summary>Прогресс по направлениям</summary>
-          {summary.byTopic.map(({title,done,total})=><div className="m-topic-progress" key={title}>
-            <span>{title}</span><progress max={total} value={done} aria-label={title}/><span>{done}/{total}</span>
+          {summary.byTopic.map(({title,done,total,practiceDone})=><div className="m-topic-progress" key={title}>
+            <span>{title}</span><progress max={total} value={done} aria-label={title}/><span>{done}/{total}{practiceDone>0&&<small> · практикум {practiceDone}</small>}</span>
           </div>)}
         </details>
       </section>

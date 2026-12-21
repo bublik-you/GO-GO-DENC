@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { allocation, equilibrium, growth, loan, purchasingPower } from "../src/wind/course/modelMath.mjs";
 import { mastery, masteryLabel, readSkills, recordSkill } from "../src/wind/course/skillProgress.mjs";
-import { canOpenSimulator, lessonIds, root, unlockReason } from "../src/wind/course/route.mjs";
+import { canOpenSimulator, lessonIds, practiceIds, root, unlockReason } from "../src/wind/course/route.mjs";
 
 const day = 86_400_000;
 const t = Date.UTC(2026,11,18);
@@ -23,7 +23,8 @@ test("model calculations handle zero rates, compounding, budget shortfall and li
 });
 
 test("the course opens paths with prerequisites, branches and existing entitlements",()=>{
-  assert.equal(lessonIds.length,25);
+  assert.equal(practiceIds.length,25);
+  assert.equal(lessonIds.length,145);
   assert.equal(unlockReason([],root,false),"");
   assert.match(unlockReason([],"habits-1",false),/вводный/);
   assert.equal(unlockReason([root],"habits-1",false),"");

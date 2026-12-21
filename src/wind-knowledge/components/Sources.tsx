@@ -16,7 +16,7 @@ export function SourceList({ ids }: { ids: readonly string[] }) {
           <li key={id}>
             <strong>{source.author}</strong>
             <span>{source.section} · {sourceKinds[source.kind]}</span>
-            <span>Проверено {source.checkedOn.split("-").reverse().join(".")}</span>
+            <span>{source.status==="reviewed_reference"?"Справочный материал · сверка ":"Проверено "}{source.checkedOn.split("-").reverse().join(".")}</span>
             <a href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
           </li>
         );

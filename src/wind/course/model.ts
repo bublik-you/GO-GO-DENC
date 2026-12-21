@@ -4,12 +4,13 @@ import { isLedgerDate, localLedgerDate } from "../data/ledger";
 import type { Intent, Topic } from "../mvp/model";
 import intro from "./intro.json";
 import type { ModelDraft } from "./Models";
-import config from "./education.config.json" with { type: "json" };
-import { lessonIds, root, unlockReason } from "./route.mjs";
+import { groupOf,lessonIds,root,unlockReason } from "./route.mjs";
+import { libraryGroupById,libraryGroups,libraryLessons,libraryLessonById,type Lesson } from "./library";
+export type { Lesson } from "./library";
 import { readSkills, recordSkill, type Attempt, type Skills } from "./skillProgress.mjs";
 export { root };
 
-export type Lesson = typeof intro[number];
+
 export const starters = intro;
 export const directions = {
   budget: "Личные финансы",
@@ -19,7 +20,10 @@ export const directions = {
   security: "Финансовая безопасность",
 } satisfies Record<Topic, string>;
 export const topics = Object.keys(directions) as Topic[];
-export const topicOf = (id: string) => id.split("-")[0] as Topic;
+export function topicOf(id:string):Topic {
+  const group = libraryLessonById.get(id)?.group;
+  return group ? libraryGroupById.get(group)!.intent : id.split("-")[0] as Topic;
+}
 
 
 type Session = {
@@ -40,6 +44,7 @@ export type Course = {
   solved: Record<string, { task: string; legacy: boolean }>;
   sessions: Record<string, Session>;
   recent?: string;
+  lastCompleted?: string;
   practice?: Topic;
   days: string[];
   daily?: string;
@@ -67,7 +72,8 @@ export function readCourse(value: unknown): Course {
     for (let i = 0; i < 3; i++) {
       const key = slot(id, i);
       const entry = raw.solved?.[key];
-      if (entry && exerciseById.has(entry.task)) solved[key] = { task: entry.task, legacy: !!entry.legacy };
+      const importedTask=libraryLessonById.get(id)?.tasks[i];
+      if (entry && (importedTask ? entry.task===importedTask : exerciseById.has(entry.task))) solved[key] = { task: entry.task, legacy: !!entry.legacy };
     }
     const session = raw.sessions?.[id];
     if (!session || ![-1,0,1,2].includes(session.step)) continue;
@@ -81,7 +87,7 @@ export function readCourse(value: unknown): Course {
     && [0,1,2].every(i => solved[slot(id, i)]));
   const recent = raw.recent && lessonIds.includes(raw.recent) && sessions[raw.recent] ? raw.recent : undefined;
   const days = Array.isArray(raw.days) ? [...new Set(raw.days.filter(isLedgerDate))].sort() : [];
-  return { done, solved, sessions, recent, days, skills:readSkills(raw.skills), daily: isLedgerDate(raw.daily) ? raw.daily : undefined,
+  return { done, solved, sessions, recent, lastCompleted:raw.lastCompleted&&done.includes(raw.lastCompleted)?raw.lastCompleted:undefined, days, skills:readSkills(raw.skills), daily: isLedgerDate(raw.daily) ? raw.daily : undefined,
     practice: raw.practice && topics.includes(raw.practice) ? raw.practice : undefined };
 }
 
@@ -111,10 +117,15 @@ export function available(course: Course, id: string, premium: boolean) {
 }
 
 function recommend(course: Course, intent: Intent, premium: boolean) {
-  if (!course.done.includes(root)) return { id: root, reason: "Сначала научимся считать свободный остаток. Это основа для всех пяти направлений." };
   const pending = lessonIds.filter(id => available(course, id, premium) && !course.done.includes(id));
   const waiting = [course.recent, ...pending].find(id => id && course.sessions[id] && available(course, id, premium));
   if (waiting) return { id: waiting, reason: "В этом уроке сохранились твои ответы. Продолжим с последнего шага." };
+  const lastImported=course.lastCompleted&&libraryLessonById.get(course.lastCompleted);
+  if (lastImported) {
+    const continuation=pending.find(id=>libraryLessonById.get(id)?.group===lastImported.group);
+    if(continuation) return {id:continuation,reason:"Продолжи начатое направление. Следующее облако открыто."};
+  }
+  if (!course.done.includes(root)) return { id: root, reason: "Начнём с расчёта свободного остатка. Можно также выбрать любую тему облачного древа." };
   const byTopic = (topic?: Topic) => pending.find(id => topicOf(id) === topic);
   const weakSkill = pending.find(id => course.skills[id]?.repair);
   if (weakSkill) return { id: weakSkill, reason:"WIND предложит пошаговый разбор навыка, который пока требует практики." };
@@ -122,13 +133,17 @@ function recommend(course: Course, intent: Intent, premium: boolean) {
   if (mistake) return { id: mistake, reason: "В прошлый раз здесь понадобилась ещё одна попытка. Закрепим навык на другом примере." };
   const habit = byTopic(intent.habit);
   if (habit) return { id: habit, reason: intent.habitReason || "Тема подходит к твоим записям в разделе «Финансы»." };
-  const weak = intent.weak.map(byTopic).find(Boolean);
+  // Keep the diagnosis linked to its original introductory quests. The
+  // imported courses continue that choice or can be selected independently.
+  const weak = intent.weak.map(topic=>pending.find(id=>!libraryLessonById.has(id)&&topicOf(id)===topic)).find(Boolean);
   if (weak) return { id: weak, reason: "На диагностике этот вопрос вызвал затруднение. Разберём его на практике." };
   const goal = byTopic(intent.goal);
   if (goal) return { id: goal, reason: "Ты выбрал эту цель при знакомстве. Посмотрим, какое решение к ней приблизит." };
   const interest = intent.interests.map(byTopic).find(Boolean);
   if (interest) return { id: interest, reason: "Ты отметил эту тему среди интересов. Давай попробуем её на практике." };
-  const suitable = pending.find(id => Number(id.at(-1)) <= intent.level);
+  const importedWeak = intent.weak.map(byTopic).find(Boolean);
+  if (importedWeak) return { id: importedWeak, reason:"Начни с понятия, которое стоит закрепить после диагностики." };
+  const suitable = pending.find(id => (libraryLessonById.get(id)?.difficulty ?? Number(id.at(-1))) <= intent.level);
   if (suitable || pending.length) return { id: suitable ?? pending[0], reason: "Здесь можно применить то, что ты уже умеешь, и освоить новый приём." };
   const revisit = (course.practice ?? intent.goal) + "-1";
   return { id: revisit, reason: "Доступные уроки пройдены. Повтори задания по своей теме или проверь решения в симуляторе." };
@@ -147,13 +162,18 @@ function streak(days: string[]) {
 
 export function courseSummary(course: Course, intent: Intent, premium: boolean) {
   const { id, reason } = recommend(course, intent, premium);
-  const title = starters.find(lesson => lesson.id === id)?.title ?? directions[topicOf(id)] + " · Урок " + id.at(-1);
+  const title = libraryLessonById.get(id)?.title ?? starters.find(lesson => lesson.id === id)?.title ?? directions[topicOf(id)] + " · Урок " + id.at(-1);
   const entitled = new Set(Object.values(course.solved).filter(entry => !entry.legacy).map(entry => entry.task));
   const xp = [...entitled].reduce((sum, task) => sum + (exerciseById.get(task)?.reward ?? 0), 0);
   return {
     id, title, reason, xp, streak: streak(course.days), tasks: Object.keys(course.solved).length, lessons: course.done.length,
     freeComplete: starters.every(lesson => course.done.includes(lesson.id)),
-    byTopic: topics.map(topic => ({ title: directions[topic], topic, total: config.questsPerTrack, done: course.done.filter(key => topicOf(key) === topic).length })),
+    curriculumTotal:libraryLessons.length,
+    curriculumDone:course.done.filter(id=>libraryLessonById.has(id)).length,
+    byTopic: libraryGroups.map(group=>({ title:group.title, topic:group.id,total:group.ids.length,
+      done:group.ids.filter(id=>course.done.includes(id)).length,
+      practiceDone:course.done.filter(id=>!libraryLessonById.has(id)&&groupOf(id)===group.id).length })),
+
   };
 }
 
@@ -191,5 +211,5 @@ export function advance(course: Course, id: string): Course {
   const sessions = { ...course.sessions };
   delete sessions[id];
   return { ...course, done: course.done.includes(id) ? course.done : [...course.done, id],
-    practice: session.errors ? topicOf(id) : undefined, sessions, recent: undefined };
+    practice: session.errors ? topicOf(id) : undefined, sessions, recent: undefined, lastCompleted:id };
 }

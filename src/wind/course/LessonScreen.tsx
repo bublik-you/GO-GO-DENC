@@ -69,7 +69,7 @@ export function LessonScreen({ lesson, course, legacy, xp, reduced, onChange, on
   const activity=exercise?.activity;
   const scenario=activity?.kind==="story"?scenarioById.get(activity.scenario):undefined;
   const last=step===lesson.tasks.length-1;
-  const model=models[id];
+  const model=lesson.model??models[id];
   const form=visual[id];
   const labels=["Введение",...(model?["Модель"]:[]),"Практика","Применение","Проверка"];
   const index=step<0?Number(!!explore&&!!model):step+1+Number(!!model);
@@ -113,7 +113,7 @@ export function LessonScreen({ lesson, course, legacy, xp, reduced, onChange, on
               <Beaker size={18} aria-hidden="true"/> Попробовать модель</button>}
             <button type="button" className="primary-button" onClick={next}>К практике <ArrowRight size={19} aria-hidden="true"/></button>
           </div>
-          <Sources ids={blockSources({concepts})}/>
+          <Sources ids={lesson.sources??blockSources({concepts})}/>
           <FincultReadings concepts={concepts}/>
         </div>}
         {checked===undefined&&<button className="course-question" type="button" onClick={ask}>

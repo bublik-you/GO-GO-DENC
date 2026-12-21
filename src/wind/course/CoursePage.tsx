@@ -1,29 +1,27 @@
 import { useEffect,useMemo,useRef,useState } from "react";
-import { ArrowRight, Brain, CalendarCheck, ChartNoAxesCombined, CircleCheck, Flag, LibraryBig, LockKeyhole, Play, RotateCw, ShieldCheck, ShoppingBag, Sprout, Wallet } from "lucide-react";
+import { ArrowRight, Banknote, Brain, Building2, CalendarCheck, ChartNoAxesCombined, CircleCheck, ClipboardList, CreditCard, Flag, Landmark, LibraryBig, LockKeyhole, Play, RotateCw, ShieldCheck, ShoppingBag, Sprout, TrendingUp, Wallet } from "lucide-react";
 import { exerciseById } from "../../wind-knowledge/catalog";
 import { PracticeExercise } from "../../wind-knowledge/components/PracticeExercise";
 import { TaskScreen } from "../../wind-knowledge/components/tasks/TaskScreen";
 import { DialogSheet } from "../components/DialogSheet";
 import { WindCharacter } from "../components/WindCharacter";
 import { api,message } from "../mvp/client";
-import type { Intent,Topic } from "../mvp/model";
+import type { Intent } from "../mvp/model";
 import { localLedgerDate } from "../data/ledger";
-import config from "./education.config.json" with { type: "json" };
-import { available,courseSummary,directions,migrateCourse,root,starters,topicOf,withSession,type Course,type Lesson } from "./model";
+import { available,courseSummary,migrateCourse,root,starters,withSession,type Course,type Lesson } from "./model";
 import { FocusSteps,LessonScreen } from "./LessonScreen";
 import { dueReviews,recordReview,reviewChoice,type ReviewChoice } from "./recall";
-import { canOpenSimulator,skillTitle,unlockReason } from "./route.mjs";
+import { canOpenSimulator,groupOf,skillTitle,unlockReason } from "./route.mjs";
 import { interactionFor } from "./practiceTemplates.mjs";
 import { mastery,masteryLabel } from "./skillProgress.mjs";
 import { CloudShape,TreeArt } from "./TreeArt";
+import { libraryGroupById,libraryGroups,libraryLessons } from "./library";
 import "./course.css";
 import "./focus.css";
 
-const nodes={
-  budget:[Wallet,"Личные финансы"],economy:[ChartNoAxesCombined,"Экономика"],savings:[Sprout,"Накопления"],
-  habits:[Brain,"Психология денег"],security:[ShieldCheck,"Безопасность"],
-} as const;
-const order:Topic[]=["budget","savings","habits","security","economy"];
+const icons=[Banknote,Wallet,ClipboardList,Sprout,Brain,Landmark,CreditCard,ShieldCheck,
+  ChartNoAxesCombined,TrendingUp,LibraryBig,Building2];
+const workshopTitles:Record<string,string> = { "habits-1":"Разбор импульсивной покупки" };
 const simulations=[
   {id:0,title:"Доживи до зарплаты",Icon:Wallet},
   {id:1,title:"Хочу или надо",Icon:ShoppingBag},
@@ -44,7 +42,7 @@ export function CoursePage({course,intent,premium,reduced,onChange,onLibrary,onP
   const [paid,setPaid]=useState<Lesson[]>();
   const [failure,setFailure]=useState("");
   const [attempt,retry]=useState(0);
-  const [branch,setBranch]=useState<Topic>();
+  const [branch,setBranch]=useState<string>();
   const [lessonId,setLessonId]=useState<string>();
   const [review,setReview]=useState<ReviewSession>();
   const [result,setResult]=useState<CourseResult>();
@@ -80,12 +78,12 @@ export function CoursePage({course,intent,premium,reduced,onChange,onLibrary,onP
     return ()=>{clearInterval(timer);window.removeEventListener("focus",refresh);};
   },[]);
 
-  const lessons=useMemo(()=>premium&&paid?[...starters,...paid]:starters,[premium,paid]);
+  const practice=useMemo(()=>premium&&paid?[...starters,...paid]:starters,[premium,paid]);
+  const lessons=useMemo(()=>[...practice,...libraryLessons],[practice]);
   const find=(id:string)=>lessons.find(lesson=>lesson.id===id);
   const summary=courseSummary(course,intent,premium);
   const next=find(summary.id);
   const current=lessonId&&find(lessonId);
-  const unlocked=course.done.includes(root);
   const total=xp??summary.xp;
   const now=Math.max(clock,Date.now());
   const due=dueReviews(lessons,course,now);
@@ -127,13 +125,36 @@ export function CoursePage({course,intent,premium,reduced,onChange,onLibrary,onP
   const finished=result&&find(result.id);
   const reviewResult=review&&course.skills[review.choice.lesson.id];
   const dueAfter=finished&&due.some(lesson=>lesson.id===finished.id);
-  const selectedTopic=topicOf(summary.id);
+  const selectedTopic=groupOf(summary.id);
+  const selectedGroup=branch&&libraryGroupById.get(branch);
+  const groupPractice=branch?practice.filter(lesson=>groupOf(lesson.id)===branch):[];
+  const morePractice=branch&&["group_02","group_03","group_04","group_05","group_06","group_07","group_08",
+    "group_09","group_10","group_11","group_12"].includes(branch);
+  function rows(items:Lesson[],workshop=false){
+    return items.map(lesson=>{
+      const {id,title}=lesson;
+      const reason=unlockReason(course.done,id,premium);
+      const done=course.done.includes(id);
+      const session=course.sessions[id];
+      const skill=course.skills[id];
+      const score=mastery(skill);
+      const scheduled=due.includes(lesson);
+      return <div key={id} className="course-branch-entry">
+        <button type="button" className="course-row" disabled={!!reason} onClick={()=>open(id)}>
+          <span><b>{workshop?workshopTitles[id]??title:title}</b><small>{reason || (session?"Продолжить":done?masteryLabel(score)+" · "+score+"/100":workshop?skillTitle(id):"3 задания")}</small></span>
+          {reason?<LockKeyhole size={18}/>:done?<CircleCheck size={20}/>:<ArrowRight size={18}/>}
+        </button>
+        {scheduled&&<button type="button" className="course-recall" onClick={()=>reviewLesson(lesson)}><RotateCw size={16}/>Повторить навык</button>}
+        {done&&skill&&!scheduled&&<small className="course-next-review">Повторение {new Date(skill.due).toLocaleDateString("ru-RU")}</small>}
+      </div>;
+    });
+  }
   const completedLessons=lessons.filter(lesson=>course.done.includes(lesson.id));
   const dayIndex=Math.floor(Date.parse(localLedgerDate())/day);
   const daily=due[0]??completedLessons[dayIndex%completedLessons.length];
   const dailyDone=course.daily===localLedgerDate();
   return <section className="course-board" aria-labelledby="course-title">
-    <header className="course-head"><div><h1 id="course-title">Обучение</h1><p>{summary.lessons} / {config.questsPerTrack*config.tracks.length} квестов</p></div>
+    <header className="course-head"><div><h1 id="course-title">Обучение</h1><p>{summary.curriculumDone} / {summary.curriculumTotal} уроков базы</p></div>
       <button type="button" aria-label="Библиотека WIND" onClick={onLibrary}><LibraryBig size={20} aria-hidden="true"/> Библиотека</button>
     </header>
     <div className="course-body">
@@ -143,22 +164,21 @@ export function CoursePage({course,intent,premium,reduced,onChange,onLibrary,onP
           <WindCharacter emotion="curious" gesture="point" animated={!reduced}/>
         </header>
         <ol className="cloud-nodes">
-          {order.map(topic=>{
-            const {title,done,total}=summary.byTopic.find(item=>item.topic===topic)!;
-            const [Icon,name]=nodes[topic];
-            const locked=!unlocked&&topic!=="budget";
-            const selected=selectedTopic===topic;
+          {libraryGroups.map((group,index)=>{
+            const {title,done,total,practiceDone}=summary.byTopic[index];
+            const Icon=icons[index];
+            const selected=selectedTopic===group.id;
             const active=selected&&!!course.sessions[summary.id];
-            const repeats=due.filter(lesson=>topicOf(lesson.id)===topic);
-            const state=locked?"locked":active?"active":selected?"recommended":done===total?"complete":"available";
-            return <li key={topic} className="cloud-stop" data-state={state}>
-              <button type="button" className="course-node" data-current={selected||undefined} data-completed={done>0||undefined}
+            const repeats=due.filter(lesson=>groupOf(lesson.id)===group.id);
+            const state=active?"active":selected?"recommended":done===total?"complete":"available";
+            return <li key={group.id} className="cloud-stop" data-state={state}>
+              <button type="button" className="course-node" data-current={selected||undefined} data-completed={done>0||practiceDone>0||undefined}
                 ref={selected?recommendedRef:undefined} aria-current={selected?"step":undefined}
-                aria-label={title+(locked?", после вводного урока":", пройдено "+done+" из "+total)}
-                onClick={()=>topic==="budget"&&!unlocked?open(root):setBranch(topic)}>
+                aria-label={title+", пройдено "+done+" из "+total}
+                onClick={()=>setBranch(group.id)}>
                 <CloudShape/><Icon size={22} strokeWidth={1.85} aria-hidden="true"/>
-                <span>{name}<small>{locked?"После вводного":active?"В процессе":selected&&done===0?"Следующий шаг":done?done+" из "+total:"Доступно"}</small></span>
-                {locked?<LockKeyhole className="cloud-state" size={16} aria-hidden="true"/>:done>0?<CircleCheck className="cloud-state" size={18} aria-label="Есть пройденные квесты"/>:null}
+                <span>{title}<small>{active?"В процессе":selected&&done===0?"Следующий шаг":done+" из "+total}</small></span>
+                {done>0||practiceDone>0?<CircleCheck className="cloud-state" size={18} aria-label="Есть пройденные квесты"/>:null}
               </button>
               {!!repeats.length&&<button type="button" className="course-recall" onClick={()=>reviewLesson(repeats[0])}
                 aria-label={"Повторить навык "+skillTitle(repeats[0].id)}>
@@ -197,32 +217,20 @@ export function CoursePage({course,intent,premium,reduced,onChange,onLibrary,onP
         </section>
       </div>
     </div>
-    {branch&&<DialogSheet title={directions[branch]} onClose={()=>setBranch(undefined)}>
-      {!unlocked?<div className="knowledge-stack"><p>{unlockReason(course.done,branch+"-1",premium)}</p>
-        <button type="button" className="primary-button" onClick={()=>open(root)}>К вводному уроку</button>
-      </div>:<div className="course-branch">
-        {lessons.filter(lesson=>topicOf(lesson.id)===branch).map(lesson=>{
-          const {id,title}=lesson;
-          const reason=unlockReason(course.done,id,premium);
-          const done=course.done.includes(id);
-          const session=course.sessions[id];
-          const skill=course.skills[id];
-          const score=mastery(skill);
-          const scheduled=due.includes(lesson);
-          return <div key={id} className="course-branch-entry">
-            <button type="button" className="course-row" disabled={!!reason} onClick={()=>open(id)}>
-              <span><b>{title}</b><small>{reason || (session?"Продолжить":done?masteryLabel(score)+" · "+score+"/100":skillTitle(id))}</small></span>
-              {reason?<LockKeyhole size={18}/>:done?<CircleCheck size={20}/>:<ArrowRight size={18}/>}
-            </button>
-            {scheduled&&<button type="button" className="course-recall" onClick={()=>reviewLesson(lesson)}><RotateCw size={16}/>Повторить навык</button>}
-            {done&&skill&&!scheduled&&<small className="course-next-review">Повторение {new Date(skill.due).toLocaleDateString("ru-RU")}</small>}
-          </div>;
-        })}
-        {!premium&&<button type="button" className="course-row" onClick={()=>{setBranch(undefined);onPremium();}}>
-          <LockKeyhole size={19} aria-hidden="true"/><span>Ещё {config.questsPerTrack-config.freeQuestsPerTrack} урока<small>Открываются с WIND Premium</small></span><ArrowRight size={18}/>
-        </button>}
-        {premium&&!paid&&<p role="status">{failure||"Загружаю продолжение…"}</p>}
-      </div>}
+    {selectedGroup&&<DialogSheet title={selectedGroup.title} onClose={()=>setBranch(undefined)}>
+      <div className="course-branch">
+        <h3 className="library-heading">Уроки направления</h3>
+        {rows(libraryLessons.filter(lesson=>lesson.group===selectedGroup.id))}
+        {(groupPractice.length>0||morePractice)&&<details className="knowledge-preview library-workshop"
+          open={groupPractice.some(lesson=>lesson.id===summary.id)||undefined}>
+          <summary>Практикум WIND</summary>
+          {rows(groupPractice,true)}
+          {!premium&&morePractice&&<button type="button" className="course-row" onClick={()=>{setBranch(undefined);onPremium();}}>
+            <LockKeyhole size={19} aria-hidden="true"/><span>Продвинутый практикум<small>Открывается с WIND Premium</small></span><ArrowRight size={18}/>
+          </button>}
+          {premium&&!paid&&<p role="status">{failure||"Загружаю продолжение…"}</p>}
+        </details>}
+      </div>
     </DialogSheet>}
     {current&&course.sessions[current.id]&&<LessonScreen lesson={current} course={course} onChange={onChange}
       legacy={legacy} xp={total} reduced={reduced} onAsk={onAsk} onClose={()=>setLessonId(undefined)}

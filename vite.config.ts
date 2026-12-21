@@ -14,6 +14,7 @@ export default defineConfig({
       input: { app: "index.html", presentation: "presentation.html" },
       output: {
         manualChunks(id) {
+          if (id.endsWith("/course/library/approved.json")) return "wind-curriculum";
           if (id.includes("/src/wind-knowledge/data/")) return "wind-knowledge";
         },
       },
