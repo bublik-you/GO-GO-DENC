@@ -1,3 +1,4 @@
+import { memoryFor, editMemory } from "./wind-context.mjs";
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -277,12 +278,23 @@ export async function createMvpServer({ env = process.env, now = Date.now, chat 
         return json({ ok: true });
       }
       const premium = pay.subscription(account).premium;
-      if (route === "chat" && method === "POST") {
+      if (route === "wind/memory" && ["GET","POST"].includes(method)) {
+        limit("memory:"+id,40);
+        return json(method === "GET" ? await memoryFor(db,account) : await editMemory(db,account,body));
+      }
+      if ((route === "chat" || route === "wind/dialogue") && method === "POST") {
         if (!chat.enabled) throw new HttpError(503, "not_configured");
         limit("chat:" + id, 12);
         const cancel = new AbortController();
         response.on("close", () => cancel.abort());
-        return await chat.handle({ body, response, userId: id, premium, signal: cancel.signal, consume: () => charge(id, premium) });
+        const date = new Date(now()).toISOString().slice(0,10);
+        const record = ({tokens,errors}) => db.run(q=>q(`INSERT INTO wind_provider_daily(day,tokens,errors,unreported)
+          VALUES (?,?,?,?) ON CONFLICT(day) DO UPDATE SET tokens=wind_provider_daily.tokens+excluded.tokens,
+          errors=wind_provider_daily.errors+excluded.errors,unreported=wind_provider_daily.unreported+excluded.unreported`,
+          date,tokens ?? 0,errors,Number(tokens === undefined)));
+        const options = {body,premium,signal:cancel.signal,consume:()=>charge(id,premium),record};
+        if (route === "wind/dialogue") return json(await chat.dialogue({...options,account,db}));
+        return await chat.handle({...options,response,userId:id});
       }
       if (route === "premium/request" && method === "POST") {
         await db.run(query => query("UPDATE accounts SET requested_at=? WHERE id=?", now(), id));

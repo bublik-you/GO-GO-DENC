@@ -116,8 +116,11 @@ export async function explain({ text, concept, facet, mode, personality, signal,
 
 export function explainError(error: unknown) {
   const key = error instanceof Error ? error.message : "";
-  if (key === "daily_limit") return "На сегодня лимит ИИ исчерпан. Продолжим по учебной базе.";
-  if (key === "rate_limit" || key === "busy") return "ИИ занят. Пока отвечу по учебной базе.";
-  if (key === "auth") return "Для ИИ нужно снова войти. Продолжим по учебной базе.";
-  return "ИИ сейчас недоступен. Отвечу по учебной базе.";
+  if (key === "memory_changed") return "Память изменилась в другом окне. Открой чат заново. Пока отвечу локально.";
+  if (key === "sync") return "Не удалось сверить журнал. Сводка не отправлена.";
+  if (key === "invalid_request") return "Проверь сообщение и убери личные данные. Отвечу локально.";
+  if (key === "daily_limit") return "На сегодня лимит ИИ исчерпан. Продолжим локально.";
+  if (key === "rate_limit" || key === "busy") return "ИИ занят. Пока отвечу локально.";
+  if (key === "auth") return "Для ИИ нужно снова войти. Продолжим локально.";
+  return "ИИ сейчас недоступен. Отвечу локально.";
 }
