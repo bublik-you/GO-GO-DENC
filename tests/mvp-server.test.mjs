@@ -209,8 +209,8 @@ test("SQLite backup is readable and contains committed progress",async t => {
 test("free MVP keeps the shared AI quota and account data while disabling payments", async t=>{
   const {request} = await fixture(t,{...sandbox,WIND_FREE_MVP:"true",WIND_AI_FREE_DAILY:"5",WIND_AI_PREMIUM_DAILY:"35"});
   assert.equal((await request("session")).freeMvp,true);
-  assert.ok(Array.isArray(await request("premium/course")));
-  assert.ok(Array.isArray(await request("premium/simulators")));
+  assert.ok(Object.keys(await request("premium/course")).length > 1);
+  assert.ok(Object.keys(await request("premium/simulators")).length > 1);
   const person=guest();
   const first=await request("register",person);
   assert.equal(first.freeMvp,true);
