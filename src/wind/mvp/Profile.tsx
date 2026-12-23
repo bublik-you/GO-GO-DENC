@@ -47,8 +47,8 @@ export function Profile({learner,session,summary,xp,games,plan,achievements,onMe
       <section className="m-profile-section">
         <h2><Award size={22}/> Достижения</h2>
         {medals.length ? <ul className="m-medals">{[...new Set(medals)].map(title=><li key={title}><Medal size={17}/>{title}</li>)}</ul>:
-          <div><ul className="m-medals"><li data-locked="true"><LockKeyhole size={19}/><span>Первые шаги</span></li></ul>
-            <p>Пройди первый урок или симулятор, чтобы получить награду.</p></div>}
+          <div><ul className="m-medals"><li data-locked="true"><LockKeyhole size={19}/><span>Первый урок</span></li></ul>
+            <p>Пройди первый урок, чтобы получить награду.</p></div>}
         <details><summary>Прогресс по направлениям</summary>
           {summary.byTopic.map(({title,done,total,practiceDone})=><div className="m-topic-progress" key={title}>
             <span>{title}</span><progress max={total} value={done} aria-label={title}/><span>{done}/{total}{practiceDone>0&&<small> · практикум {practiceDone}</small>}</span>
