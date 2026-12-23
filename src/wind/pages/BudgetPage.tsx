@@ -10,6 +10,21 @@ import {
 } from "../data/ledger";
 import "../styles/finance-plan.css";
 
+function BalanceChart({entries}:{entries:LedgerEntry[]}) {
+  const perDay = new Map<string,number>();
+  for(const entry of entries) perDay.set(entry.date,(perDay.get(entry.date)??0)+(entry.kind==="income"?entry.cents:-entry.cents));
+  let balance=0;
+  const values=[...perDay.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,value])=>(balance+=value));
+  if(!values.length) return <p className="money-chart-empty">Добавь операции, чтобы увидеть динамику.</p>;
+  if(values.length===1) values.unshift(0);
+  const min=values.reduce((a,b)=>Math.min(a,b),0), max=values.reduce((a,b)=>Math.max(a,b),0), span=max-min||1;
+  const points=values.map((value,i)=>`${(i/(values.length-1)*100).toFixed(2)},${(42-(value-min)/span*36).toFixed(2)}`).join(" ");
+  return <figure className="money-chart" aria-label="Динамика баланса по выбранным записям">
+    <svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.2" vectorEffect="non-scaling-stroke"/></svg>
+    <figcaption>Динамика по записям · {perDay.size} дн.</figcaption>
+  </figure>;
+}
+
 type FinanceProps = {
   entries: LedgerEntry[];
   plan: FinancePlan;
@@ -81,18 +96,19 @@ export function BudgetPage({ entries, onEdit, onAnalysis, onAdd, plan, onPlan, p
             <div><dt><ArrowDownLeft size={18} aria-hidden />Доходы</dt><dd>{formatCents(summary.income)}</dd></div>
             <div><dt><ArrowUpRight size={18} aria-hidden />Расходы</dt><dd>{formatCents(summary.expenses)}</dd></div>
           </dl>
+          <BalanceChart entries={selected}/>
           <button className="primary-button" type="button" aria-haspopup="dialog" onClick={() => onAdd(wallet?.id)}>
             <Plus size={19} aria-hidden /> Добавить операции
           </button>
         </div>
-        <button type="button" className="money-cap" aria-haspopup="dialog"
+        <button type="button" className={"money-cap"+(limit?" money-cap--set":"")} aria-haspopup="dialog"
           onClick={() => setEditor({kind: "budget", month})} data-excess={remaining < 0 || undefined}>
           <span><strong>Бюджет на месяц</strong><small>{formatLedgerMonth(month)} · Все кошельки</small></span>
-          {limit ? <span>
+          {limit ? <><span className="money-ring" aria-hidden="true" style={{background:`conic-gradient(#c8ff00 ${Math.min(100,spent/limit*100)}%, #3d5d52 0)`}}><b>{Math.min(999,Math.round(spent/limit*100))}{spent/limit>=10?"+":""}%</b></span><span>
             <span>{formatCents(spent)} из {formatCents(limit)}</span>
             <progress aria-label="Расходы за месяц" value={Math.min(spent, limit)} max={limit} />
             <small>{remaining < 0 ? "Сверх лимита " : "Можно потратить ещё "}{formatCents(Math.abs(remaining))}</small>
-          </span> : <strong>Задать лимит</strong>}
+          </span></> : <strong>Задать лимит</strong>}
           <ChevronRight size={18} aria-hidden />
         </button>
       </section>

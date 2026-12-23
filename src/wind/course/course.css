@@ -144,3 +144,26 @@
   .m-shell[data-page="tasks"] .wind-header-actions {gap:.35rem;}
   .m-shell[data-page="tasks"] .header-xp {font-size:.76rem;gap:.22rem;}
 }
+/* The route remains data-driven; only its contrast and scale change. */
+.m-shell[data-page="tasks"]::before {background:#071d17;}
+.m-shell[data-page="tasks"] .app-header {color:#f5f5ef;border-color:#416356;}
+.m-shell[data-page="tasks"] .app-header .icon-button {background:#19382e;color:#f5f5ef;border-color:#416356;}
+.m-shell[data-page="tasks"] .header-xp {color:#d5e5d7;}
+.course-board {color:#f5f5ef;--course-muted:#bbd1c0;--course-line:#446052;}
+.course-head button {background:#19382e;color:#f5f5ef;border-color:#446052;}
+.course-tree {background:linear-gradient(180deg,#0d3228,#0b241e);border-color:#365b4c;}
+.course-art {opacity:.13;}
+.cloud-nodes::before {border-left:3px solid #c8ff00;opacity:.8;}
+.course-node[data-current] {--cloud-fill:#c8ff00;--cloud-line:#e4ff91;}
+.course-next,.course-games {color:#183127;--course-muted:#3f5e4d;--course-line:#d0dfd2;}
+.course-next {background:#f5f5ef;}
+.course-games {background:#f5f5ef;}
+@media(max-width:44.99rem){.course-head {padding-bottom:.65rem;}.cloud-nodes {gap:.75rem;}.course-node {min-height:3.7rem;width:min(94%,19rem);}.cloud-intro .wind-illustration {width:4rem;}}
+.course-board .dialog-sheet {color:#142f23;--course-muted:#3f5e4d;--course-line:#d0dfd2;}
+.course-row.course-daily {color:#153426;--course-muted:#3f5e4d;}
+.course-head button:hover {color:#153426;}
+.cloud-nodes::before {
+  width:30px; border:0; transform:translateX(-50%); opacity:.82;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='96' viewBox='0 0 30 96'%3E%3Cpath d='M15 0 C15 24 29 24 29 48 S15 72 15 96' fill='none' stroke='%23c8ff00' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:repeat-y;background-position:center top;
+}

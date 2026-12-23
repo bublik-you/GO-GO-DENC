@@ -1,4 +1,4 @@
-import { ArrowRight, Award, BookOpen, Flame, Medal, Settings2, ShieldCheck, Sparkles, Target, UserRound } from "lucide-react";
+import { ArrowRight, Award, BookOpen, Flame, LockKeyhole, Medal, Settings2, ShieldCheck, Sparkles, Target, UserRound } from "lucide-react";
 import type { courseSummary } from "../course/model";
 import { WindCharacter } from "../components/WindCharacter";
 import type { FinancePlan } from "../data/financePlan";
@@ -25,10 +25,11 @@ export function Profile({learner,session,summary,xp,games,plan,achievements,onMe
     ...achievements.map(a=>a.title),
   ];
   return <section className="m-profile">
+    <h1 className="m-profile-title">Профиль</h1>
     <div className="m-profile-main">
       <header className="m-profile-intro">
         <div className="m-avatar" data-avatar={learner.avatar}><WindCharacter animated={false} emotion="happy"/></div>
-        <div><h1>{learner.name||"Профиль"}</h1>
+        <div><h2>{learner.name||"Гостевой профиль"}</h2>
           <p>{session.user?.email ?? (hasServer()?"Гостевой профиль":"Гостевой профиль · данные на устройстве")}</p></div>
         <button className="icon-button" aria-label="Редактировать профиль" onClick={onSettings}><Settings2 size={21}/></button>
       </header>
@@ -46,7 +47,8 @@ export function Profile({learner,session,summary,xp,games,plan,achievements,onMe
       <section className="m-profile-section">
         <h2><Award size={22}/> Достижения</h2>
         {medals.length ? <ul className="m-medals">{[...new Set(medals)].map(title=><li key={title}><Medal size={17}/>{title}</li>)}</ul>:
-          <p>Пройди первый урок или симулятор, чтобы получить награду.</p>}
+          <div><ul className="m-medals"><li data-locked="true"><LockKeyhole size={19}/><span>Первый урок</span></li></ul>
+            <p>Пройди первый урок, чтобы получить награду.</p></div>}
         <details><summary>Прогресс по направлениям</summary>
           {summary.byTopic.map(({title,done,total,practiceDone})=><div className="m-topic-progress" key={title}>
             <span>{title}</span><progress max={total} value={done} aria-label={title}/><span>{done}/{total}{practiceDone>0&&<small> · практикум {practiceDone}</small>}</span>
@@ -66,7 +68,7 @@ export function Profile({learner,session,summary,xp,games,plan,achievements,onMe
           <button className="m-text" onClick={onMeet}>{learner.started?"Пройти диагностику":"Познакомиться с WIND"}</button></div>
       </section>
       <section className="m-profile-section m-profile-menu" aria-label="Аккаунт и приложение">
-        {!session.freeMvp && <button onClick={onPremium}><Sparkles size={20}/><span>Подписка <small>{session.subscription.premium?"Premium":"Free"}</small></span><ArrowRight size={17}/></button>}
+        {!session.freeMvp && hasServer() && <button onClick={onPremium}><Sparkles size={20}/><span>Подписка <small>{session.subscription.premium?"Premium":"Free"}</small></span><ArrowRight size={17}/></button>}
         <button onClick={onSettings}><Settings2 size={20}/><span>Настройки WIND и уведомлений</span><ArrowRight size={17}/></button>
         <button onClick={()=>onAccount("privacy")}><ShieldCheck size={20}/><span>Документы и данные</span><ArrowRight size={17}/></button>
         <button onClick={()=>onAccount("feedback")}><span>Обратная связь</span><ArrowRight size={17}/></button>
