@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.graphics.Bitmap;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Gravity;
@@ -54,7 +55,7 @@ public final class MainActivity extends Activity {
         retry.setVisibility(View.GONE);
         retry.setOnClickListener(v -> { retry.setVisibility(View.GONE); web.loadUrl("https://wind-fin.ru/"); });
         web.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView view, String url) { retry.setVisibility(View.GONE); }
+            @Override public void onPageStarted(WebView view, String url, Bitmap icon) { retry.setVisibility(View.GONE); }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) retry.setVisibility(View.VISIBLE);
             }
