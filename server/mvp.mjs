@@ -153,6 +153,7 @@ export async function createMvpServer({ env = process.env, now = Date.now, chat 
   const db = await connect(env);
   const pay = billing({ env, db, now });
   const charge = aiMeter(db, env, now);
+  const freeMvp = env.WIND_FREE_MVP === "true";
   const name = env.WIND_ORIGIN ? "__Host-wind" : "wind_sid";
   const cookie = (token = "") => name + "=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age="
     + (token ? 14 * 86400 : 0) + (env.WIND_ORIGIN ? "; Secure" : "");
@@ -162,7 +163,7 @@ export async function createMvpServer({ env = process.env, now = Date.now, chat 
     user: account ? { id: account.id, email: account.email } : null,
     ...(full ? { state: account ? JSON.parse(account.state) : {} } : {}),
     revision: account?.revision ?? 0, subscription: pay.subscription(account), price,
-    testPayments: pay.enabled, ai: chat.enabled,
+    testPayments: !freeMvp && pay.enabled, ai: chat.enabled, freeMvp,
   });
 
   async function authenticate(body, register, digest, response) {
@@ -195,7 +196,7 @@ export async function createMvpServer({ env = process.env, now = Date.now, chat 
   }
 
   async function renew(account, digest) {
-    if (pay.enabled && account?.renew && !pay.subscription(account).premium) {
+    if (!freeMvp && pay.enabled && account?.renew && !pay.subscription(account).premium) {
       await pay.checkout(account, true, true);
       return find(digest);
     }
@@ -278,7 +279,7 @@ export async function createMvpServer({ env = process.env, now = Date.now, chat 
         response.setHeader("Set-Cookie", cookie());
         return json({ ok: true });
       }
-      const premium = pay.subscription(account).premium;
+      const premium = freeMvp || pay.subscription(account).premium;
       const permission = async () => {
         const [row] = await db.run(q=>q("SELECT enabled FROM wind_permissions WHERE account=? AND terms=?",id,terms));
         return {terms,enabled:row?.enabled===1,decided:!!row};
@@ -308,10 +309,11 @@ export async function createMvpServer({ env = process.env, now = Date.now, chat 
           VALUES (?,?,?,?) ON CONFLICT(day) DO UPDATE SET tokens=wind_provider_daily.tokens+excluded.tokens,
           errors=wind_provider_daily.errors+excluded.errors,unreported=wind_provider_daily.unreported+excluded.unreported`,
           date,tokens ?? 0,errors,Number(tokens === undefined)));
-        const options = {body,premium,signal:cancel.signal,consume:()=>charge(id,premium),record};
+        const options = {body,premium,signal:cancel.signal,consume:()=>charge(id,freeMvp ? false : premium),record};
         if (route === "wind/dialogue") return json(await chat.dialogue({...options,account,db}));
         return await chat.handle({...options,response,userId:id});
       }
+      if (freeMvp && ["premium/request","premium/checkout","premium/cancel"].includes(route)) throw new HttpError(403,"free_mvp");
       if (route === "premium/request" && method === "POST") {
         await db.run(query => query("UPDATE accounts SET requested_at=? WHERE id=?", now(), id));
       } else if (route === "premium/checkout" && method === "POST") {

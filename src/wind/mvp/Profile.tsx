@@ -66,7 +66,7 @@ export function Profile({learner,session,summary,xp,games,plan,achievements,onMe
           <button className="m-text" onClick={onMeet}>{learner.started?"Пройти диагностику":"Познакомиться с WIND"}</button></div>
       </section>
       <section className="m-profile-section m-profile-menu" aria-label="Аккаунт и приложение">
-        <button onClick={onPremium}><Sparkles size={20}/><span>Подписка <small>{session.subscription.premium?"Premium":"Free"}</small></span><ArrowRight size={17}/></button>
+        {!session.freeMvp && <button onClick={onPremium}><Sparkles size={20}/><span>Подписка <small>{session.subscription.premium?"Premium":"Free"}</small></span><ArrowRight size={17}/></button>}
         <button onClick={onSettings}><Settings2 size={20}/><span>Настройки WIND и уведомлений</span><ArrowRight size={17}/></button>
         <button onClick={()=>onAccount("privacy")}><ShieldCheck size={20}/><span>Документы и данные</span><ArrowRight size={17}/></button>
         <button onClick={()=>onAccount("feedback")}><span>Обратная связь</span><ArrowRight size={17}/></button>
