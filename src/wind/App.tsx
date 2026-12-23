@@ -6,6 +6,7 @@ import type { WindChatContext } from "./behavior/localWind";
 import { AppHeader } from "./components/AppHeader";
 import { BottomNavigation, type AppPage } from "./components/BottomNavigation";
 import { DialogSheet } from "./components/DialogSheet";
+import { ChatErrorBoundary } from "./components/ChatErrorBoundary";
 import { WindChat } from "./components/WindChat";
 import { FinancialAnalysisDialog } from "./components/finance/FinancialAnalysisDialog";
 import { LedgerBatchForm, LedgerEditForm } from "./components/finance/LedgerForm";
@@ -179,12 +180,12 @@ export default function App({initialSession}:{initialSession:Session}) {
           setSim(undefined);navigate("tasks");
           if(sim===0&&summary.freeComplete&&!premium)showPremium();
         }}/>}
-      {chat&&active&&<WindChat preferences={preferences} mode={learner.tone} context={chat.context} initialMessage={chat.text}
+      {chat&&active&&<ChatErrorBoundary onClose={()=>setChat(undefined)}><WindChat preferences={preferences} mode={learner.tone} context={chat.context} initialMessage={chat.text}
         difficulty={difficulty} personalEntries={enrich?ledger.entries:[]} motionReduced={reduced} pageVisible={visible}
         onStudy={openStudy} onClose={()=>setChat(undefined)} onAnalysis={openAnalysis} covered={Boolean(analysis)}
         onConfirm={entry=>saveBatch([entry])} onNavigate={navigate} onMessage={()=>{track("wind");track("wind_first",true);}}
         aiAvailable={!!session.user&&session.ai} premium={premium} personality={learner.persona}
-        name={learner.name} goal={goals[learner.goal]} lastReport={games.report} allowHabits={enrich}/>}
+        name={learner.name} goal={goals[learner.goal]} lastReport={games.report} allowHabits={enrich}/></ChatErrorBoundary>}
       {analysis&&<FinancialAnalysisDialog entries={ledger.entries} wallets={plan.wallets} initialPeriod={analysis.period} walletId={analysis.wallet}
         onClose={()=>setAnalysis(undefined)}/>}
       {account&&<Account key={account} action={account} session={session} analytics={analytics}
