@@ -63,7 +63,7 @@ export default function App({initialSession}:{initialSession:Session}) {
   const reduced = useReducedMotion(motion);
   const visible = usePageVisibility();
   const christmas = useChristmasMode();
-  const premium = session.subscription.premium && (!session.subscription.until || Date.parse(session.subscription.until) > Date.now());
+  const premium = session.freeMvp || session.subscription.premium && (!session.subscription.until || Date.parse(session.subscription.until) > Date.now());
   const hint = enrich ? financeHint(ledger.entries,plan) : undefined;
   const intent = {goal:learner.goal,interests:learner.interests,weak:learner.weak,level:learner.level,habit:hint?.topic,habitReason:hint?.reason};
   const mergedCourse = useMemo(() => migrateCourse(course,progress.completed),[course,progress.completed]);

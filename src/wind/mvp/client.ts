@@ -11,6 +11,7 @@ export type Session = {
   subscription: {premium: boolean; until?: string; renew?: boolean; requested?: boolean};
   testPayments: boolean;
   ai: boolean;
+  freeMvp?: boolean;
 };
 export const guest: Session = { user: null, state: {}, revision: 0, price: plan.price, subscription: {premium: false}, testPayments: false, ai: false };
 let userId = "";

@@ -25,6 +25,7 @@ services:
       DATABASE_URL: postgres://wind:${POSTGRES_PASSWORD}@db:5432/wind
       WIND_ORIGIN: ${WIND_ORIGIN:?Set the public HTTPS origin}
       WIND_TRUST_PROXY: ${WIND_TRUST_PROXY:-false}
+      WIND_FREE_MVP: ${WIND_FREE_MVP:-false}
       WIND_AI_PROVIDER: ${WIND_AI_PROVIDER:-yandex}
       WIND_AI_FOLDER: ${WIND_AI_FOLDER:-}
       WIND_AI_KEY: ${WIND_AI_KEY:-}
