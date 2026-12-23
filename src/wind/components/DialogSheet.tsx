@@ -21,14 +21,16 @@ export function DialogSheet({ title, label, onClose, children, headerAside, cove
     const dialog = ref.current;
     if (!dialog) return;
     const opener = document.activeElement;
-    dialog.showModal();
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
     if (openSheets++ === 0) {
       pageOverflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";
     }
 
     return () => {
-      dialog.close();
+      if (typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
       if (--openSheets === 0) document.body.style.overflow = pageOverflow;
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
@@ -37,7 +39,7 @@ export function DialogSheet({ title, label, onClose, children, headerAside, cove
   useEffect(() => { ref.current?.scrollTo(0, 0); }, [title]);
 
   return (
-    <dialog ref={ref} className={`dialog-sheet ${className}`} aria-labelledby={titleId} aria-hidden={covered || undefined}
+    <dialog ref={ref} role="dialog" aria-modal="true" className={`dialog-sheet ${className}`} aria-labelledby={titleId} aria-hidden={covered || undefined}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="sheet-surface">

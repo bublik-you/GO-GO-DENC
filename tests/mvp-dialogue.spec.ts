@@ -140,3 +140,17 @@ test("chat failure is contained and can be retried without losing the page",asyn
   await dialog.getByRole("button",{name:"Попробовать снова"}).click();
   await expect(dialog.getByRole("textbox",{name:"Сообщение WIND"})).toBeVisible();
 });
+
+test("chat opens when modal dialog methods are unavailable",async({page})=>{
+  await page.addInitScript(()=>{
+    Object.defineProperty(HTMLDialogElement.prototype,"showModal",{value:undefined,configurable:true});
+    Object.defineProperty(HTMLDialogElement.prototype,"close",{value:undefined,configurable:true});
+  });
+  await page.goto("./");
+  await page.getByRole("button",{name:"Пропустить",exact:true}).click();
+  await page.getByRole("button",{name:"Написать WIND",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Чат с WIND"});
+  await expect(dialog.getByRole("textbox",{name:"Сообщение WIND"})).toBeVisible();
+  await dialog.getByRole("button",{name:"Закрыть",exact:true}).click();
+  await expect(dialog).not.toBeVisible();
+});
