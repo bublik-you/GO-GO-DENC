@@ -5,6 +5,11 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.View;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.webkit.WebResourceError;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -16,6 +21,7 @@ import android.webkit.WebViewClient;
 public final class MainActivity extends Activity {
     private static final int PICK_FILE = 101;
     private WebView web;
+    private Button retry;
     private ValueCallback<Uri[]> pendingFiles;
 
     @Override public void onCreate(Bundle state) {
@@ -43,7 +49,15 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
+        retry = new Button(this);
+        retry.setText("Нет соединения. Повторить");
+        retry.setVisibility(View.GONE);
+        retry.setOnClickListener(v -> { retry.setVisibility(View.GONE); web.loadUrl("https://wind-fin.ru/"); });
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) { retry.setVisibility(View.GONE); }
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) retry.setVisibility(View.VISIBLE);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if ("https".equals(uri.getScheme()) && "wind-fin.ru".equals(uri.getHost())) return false;
@@ -53,7 +67,16 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams retryLayout = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
+        root.addView(retry, retryLayout);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        setContentView(root);
         if (state == null || web.restoreState(state) == null) web.loadUrl("https://wind-fin.ru/");
     }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
