@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'ru.windfin.app'
+    compileSdk 35
+    defaultConfig { applicationId 'ru.windfin.app'; minSdk 24; targetSdk 35; versionCode 1; versionName '1.0.0' }
+    signingConfigs {
+        release {
+            if (System.getenv('WIND_KEYSTORE')) {
+                storeFile file(System.getenv('WIND_KEYSTORE'))
+                storePassword System.getenv('WIND_STORE_PASSWORD')
+                keyAlias System.getenv('WIND_KEY_ALIAS')
+                keyPassword System.getenv('WIND_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes { release { minifyEnabled false; if (System.getenv('WIND_KEYSTORE')) signingConfig signingConfigs.release } }
+}

@@ -152,8 +152,8 @@ export async function createMvpServer({ env = process.env, now = Date.now, chat 
   const limit = limiter(now);
   const db = await connect(env);
   const pay = billing({ env, db, now });
-  const charge = aiMeter(db, env, now);
   const freeMvp = env.WIND_FREE_MVP === "true";
+  const charge = aiMeter(db, freeMvp ? {...env, WIND_AI_FREE_DAILY:"5"} : env, now);
   const name = env.WIND_ORIGIN ? "__Host-wind" : "wind_sid";
   const cookie = (token = "") => name + "=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age="
     + (token ? 14 * 86400 : 0) + (env.WIND_ORIGIN ? "; Secure" : "");
@@ -236,7 +236,10 @@ export async function createMvpServer({ env = process.env, now = Date.now, chat 
       const digest = hash(token || "");
       const full = route === "register" || route === "state";
       const raw = ["PUT", "POST"].includes(method) ? await bodyText(request, full ? maxState + 8192 : 8192) : "";
-      if (route === "payments/webhook" && method === "POST") return json(await pay.notify(raw, request.headers["x-wind-signature"]));
+      if (route === "payments/webhook" && method === "POST") {
+        if (freeMvp) throw new HttpError(403,"free_mvp");
+        return json(await pay.notify(raw, request.headers["x-wind-signature"]));
+      }
       const body = raw ? readBody(raw) : {};
       if ((route === "register" || route === "login") && method === "POST") {
         limit("auth:" + ip, 15);
@@ -260,6 +263,10 @@ export async function createMvpServer({ env = process.env, now = Date.now, chat 
           throw new HttpError(400, "invalid_event");
         await db.run(query => query("INSERT INTO events VALUES (?,?,?,?)", id ?? null, visitor, now(), body.name));
         return json({ ok: true });
+      }
+      if (freeMvp && method === "GET" && ["premium/course", "premium/simulators"].includes(route)) {
+        const source = route === "premium/course" ? "./mvp-course.json" : "./simulators.json";
+        return json(JSON.parse(await readFile(new URL(source, import.meta.url), "utf8")));
       }
       if (!account) throw new HttpError(401, "auth");
       if (route === "state" && method === "PUT") {
