@@ -138,3 +138,12 @@
   .money-totals { grid-template-columns: minmax(0,1.15fr) minmax(0,1fr) auto; }
   .money-totals dl, .money-totals .primary-button { grid-area: auto; }
 }
+.money-chart {grid-column:1 / -1;color:#c8ff00;margin:0;min-width:0;}
+.money-chart svg {display:block;width:100%;height:4rem;overflow:visible;}
+.money-chart figcaption,.money-chart-empty {font-size:.75rem;color:#bed4c9;}
+.money-chart-empty {grid-column:1 / -1;}
+.money-ring {width:3.4rem;height:3.4rem;border-radius:50%;display:grid!important;place-items:center;flex:none;}
+.money-ring b {width:2.55rem;height:2.55rem;display:grid;place-items:center;background:#19372f;border-radius:50%;font-size:.7rem;}
+.money-cap--set {grid-template-columns:auto minmax(0,1fr) auto;}
+.money-cap--set > span:first-child {grid-column:1 / -1;}
+.money-cap--set > svg {grid-area:2/3;}
