@@ -11,6 +11,7 @@ import { createChat } from "./mentor.mjs";
 
 const derive = promisify(scrypt);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
+const terms = "wind-dialogue-v1";
 const day = 86_400_000;
 const maxState = 5 * 1024 * 1024;
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
@@ -278,6 +279,21 @@ export async function createMvpServer({ env = process.env, now = Date.now, chat 
         return json({ ok: true });
       }
       const premium = pay.subscription(account).premium;
+      const permission = async () => {
+        const [row] = await db.run(q=>q("SELECT enabled FROM wind_permissions WHERE account=? AND terms=?",id,terms));
+        return {terms,enabled:row?.enabled===1,decided:!!row};
+      };
+      if (route === "wind/permission" && ["GET","POST"].includes(method)) {
+        if (method==="POST") {
+          if (body.terms!==terms || typeof body.enabled!=="boolean") throw new HttpError(409,"terms_changed");
+          await db.run(q=>q(`INSERT INTO wind_permissions(account,terms,enabled,changed) VALUES (?,?,?,?)
+            ON CONFLICT(account) DO UPDATE SET terms=excluded.terms, enabled=excluded.enabled, changed=excluded.changed`,
+            id,terms,Number(body.enabled),now()));
+        }
+        return json(await permission());
+      }
+      if (route==="wind/dialogue" && (!(await permission()).enabled || body.terms!==terms))
+        throw new HttpError(403,"consent_required");
       if (route === "wind/memory" && ["GET","POST"].includes(method)) {
         limit("memory:"+id,40);
         return json(method === "GET" ? await memoryFor(db,account) : await editMemory(db,account,body));

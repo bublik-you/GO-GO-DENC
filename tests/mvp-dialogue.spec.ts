@@ -21,7 +21,7 @@ test("local plan, keyboard-sized viewport, touch targets and reduced motion",asy
   await field.press("Enter");
   await expect(chat).toContainText("857,14");
   await expect(chat.locator(".wind-illustration")).toHaveAttribute("data-static","true");
-  for (const width of [320,360,375,390,414,430,768,1024,1440]) {
+  for (const width of [320,360,375,390,414,430,768,1024,1440,1920]) {
     await page.setViewportSize({width,height:width<360?568:800});
     await expect.poll(()=>chat.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -71,7 +71,7 @@ test("consented dialogue reacts once, resumes and forgets on a signed-in phone",
     const closeSettings=panel.getByRole("button",{name:"Вернуться в чат"});
     const open=()=>page.getByRole("button",{name:"Написать WIND",exact:true}).click();
     await open();
-    await settings.click();
+    await expect(consent).toBeVisible();
     await expect(consent).not.toBeChecked();
     await consent.check();
     await panel.getByLabel("Стиль общения").selectOption("motivating");
@@ -86,10 +86,11 @@ test("consented dialogue reacts once, resumes and forgets on a signed-in phone",
     await expect(wind).toHaveAttribute("data-gesture","celebrate");
     await expect(wind).toHaveAttribute("data-expression","idle");
     await panel.getByRole("button",{name:"Закрыть",exact:true}).click();
+    await page.reload();
     await open();
+    await expect(panel).toContainText("WIND на связи");
     await settings.click();
-    await expect(consent).not.toBeChecked();
-    await consent.check();
+    await expect(consent).toBeChecked();
     await closeSettings.click();
     await expect(panel.getByRole("log")).toContainText("шаг к цели");
     await settings.click();
@@ -98,6 +99,16 @@ test("consented dialogue reacts once, resumes and forgets on a signed-in phone",
     await expect(settings).not.toContainText("память включена");
     await closeSettings.click();
     await expect(panel.getByRole("log")).not.toContainText("шаг к цели");
+    await panel.getByRole("textbox").fill("У меня есть 15 000 рублей на две недели");
+    await panel.getByRole("textbox").press("Enter");
+    await expect(panel).toContainText(/1\s071,42/);
+    await panel.getByRole("textbox").fill("Из них 3 000 нужно отдать за аренду");
+    await panel.getByRole("textbox").press("Enter");
+    await expect(panel).toContainText("857,14");
+    await settings.click();
+    await consent.uncheck();
+    await expect(panel).toContainText("WIND работает без ИИ");
+    await closeSettings.click();
     expect(calls.length).toBe(1);
   } finally {server.close();}
 });

@@ -125,7 +125,8 @@ export function createChat({ env, fetchApi = fetch }) {
     enabled: Boolean(provider),
     async dialogue(options) {
       if (!provider) throw fail(503, "not_configured");
-      const {question,finish} = await prepareDialogue(options,library,personality);
+      const {question,finish,step} = await prepareDialogue(options,library,personality);
+      if (step) return finish({reply:"",local:true,emotion:(step.plan.fixed??0)>step.plan.total?"concerned":"encouraging",gesture:"nod",intensity:.55});
       await options.consume();
       const usage = {errors:0};
       let result;

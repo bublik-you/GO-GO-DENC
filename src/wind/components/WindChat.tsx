@@ -10,7 +10,7 @@ import { checkActivity } from "../../wind-knowledge/finance.mjs";
 import type { CurriculumTopic, Difficulty } from "../../wind-knowledge/types";
 import { contextGreeting, localWindReply, type WindChatContext, type WindChatMemory } from "../behavior/localWind";
 import type { WindReply } from "../behavior/windApi";
-import { confirmation, explain, explainError, propose, readConversation, shortcut, type ChatLine, type Destination } from "../behavior/mentor";
+import { confirmation, explainError, propose, readConversation, shortcut, type ChatLine, type Destination } from "../behavior/mentor";
 import { sensitive } from "../behavior/mentorIntent.mjs";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import type { Personality } from "../mvp/model";
@@ -109,10 +109,10 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
     });
     setDraft("");
   });
-  const full = aiAvailable && dialogue.service === "dialogue";
+  const full = aiAvailable && dialogue.permission?.enabled === true;
   const [reaction,setReaction] = useState<{gesture:WindGesture;intensity:number}>();
   const [settled,settle] = useState(false);
-  const [partial, setPartial] = useState("");
+  const [offline,setOffline]=useState(false);
   const [proposalId, setProposalId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -127,7 +127,20 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
   const pendingPractice = useRef<WindPractice | undefined>(undefined);
   const turns = useRef(0);
 
-  const providerAccess = aiAvailable && dialogue.service==="lesson";
+  const resumed=useRef(false);
+  useEffect(()=>{
+    if (resumed.current || dialogue.busy) return;
+    resumed.current=true;
+    const prior=dialogue.saved;
+    if (!prior?.enabled) return;
+    plan.current=prior.plan;
+    const lines=prior.turns.flatMap(({question,answer,local}):Message[]=>[
+      {from:"user",text:question,ephemeral:true,dialogue:true},
+      {from:"wind",text:answer,source:local?"local":"ai",ephemeral:true,dialogue:true},
+    ]);
+    if(lines.length) setMessages(previous=>[...previous,...lines]);
+  },[dialogue.busy,dialogue.saved]);
+  useEffect(()=>setOffline(false),[full]);
   const phase: WindChatPhase = loading ? "thinking" : draft.trim() ? "attentive" : settled ? "idle" : messages.length === 1 ? "welcome" : "reply";
   const pose = conversationPose(phase, replyEmotion);
   if (phase==="reply" && reaction) pose.gesture = reaction.gesture;
@@ -163,7 +176,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
     setProposalId("");
     setDraft("");
     setDeleting(false);
-    dialogue.select("local");
+    dialogue.clearRecent();
     input.current?.focus();
   }
 
@@ -180,7 +193,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
     const observer = new ResizeObserver(reveal);
     observer.observe(log);
     return ()=>observer.disconnect();
-  }, [messages, loading, partial]);
+  }, [messages, loading]);
 
   useEffect(() => { input.current?.focus(); }, []);
 
@@ -199,13 +212,18 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
     return () => { viewport.removeEventListener("resize", update); viewport.removeEventListener("scroll", update); };
   }, []);
 
+  const sentInitial=useRef(false);
   useEffect(() => {
-    if (!initialMessage) return;
-    const timer = window.setTimeout(() => { void send(initialMessage); }, 0);
+    if (!initialMessage || dialogue.busy || sentInitial.current) return;
+    const timer = window.setTimeout(() => { sentInitial.current=true; void send(initialMessage); }, 0);
     return () => window.clearTimeout(timer);
-  }, [initialMessage]);
+  }, [initialMessage,dialogue.busy]);
 
   function appendReply(reply: WindReply, intent: WindIntent, facet?: WindFollowUp, ephemeral = false) {
+    if (reply.source==="local" && intent!=="private" && intent!=="urgent" && !sensitive(reply.text)) {
+      const intro:Record<string,string>={strict:"Коротко по делу. ",motivating:"Начнём с малого. ",calm:"Давай без спешки. ",funny:"Разложим по полочкам. "};
+      reply={...reply,text:(intro[dialogue.style]??"")+reply.text};
+    }
     const concepts = [...new Set(reply.conceptIds.filter((id) => conceptById.has(id)))];
     const conceptId = concepts[0] ?? (intent === "finance" || intent === "redirect" ? undefined : memory.current.conceptId);
     const previousExamples = conceptId === memory.current.conceptId ? memory.current.examples ?? 0 : 0;
@@ -255,7 +273,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
 
   async function send(question: string) {
     const text = cleanWindText(question);
-    if (!text || request.current || (full && dialogue.busy)) return;
+    if (!text || request.current || dialogue.busy) return;
     const turn = turns.current++;
     const answer = localWindReply(text, mode, preferences, turn, context, memory.current, personalEntries ?? []);
     const hidden = answer.protected || sensitive(text);
@@ -263,7 +281,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
     const proposal = !step && !hidden && !dialogue.scope && onConfirm ? propose(text) : undefined;
     setReaction(undefined);
 
-    const action = !hidden && !proposal && !step && (!full || /^открой/i.test(text)) && shortcut(text, goal, lastReport);
+    const action = !hidden && !proposal && !step && !dialogue.scope && (!full || /^(открой|покажи|где |что пройти|как записать|мой прогресс|разбор игры)/i.test(text)) && shortcut(text, goal, lastReport);
     const privateTurn = Boolean(full || step || hidden || proposal || /[0-9₽]/.test(text) || context?.type === "goal"
       || (answer.reply.source === "local" && answer.intent === "finance"));
     const startOfTurn = memory.current.conceptId;
@@ -303,25 +321,24 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
     let expression: {gesture:WindGesture;emotion:WindEmotion;intensity:number}|undefined;
     let serviceError: string | undefined;
     const concept = response.conceptIds[0];
-    if (full) {
+    const localOnly = !dialogue.scope && (answer.facet==="source" || (answer.intent==="app" && !answer.facet && /открой|настройки|где |профиль|голос|микрофон/i.test(text)) ||
+      (answer.reply.source==="local" && answer.intent==="finance" && !answer.remote && !step && !answer.facet && /сегодня|сводка|отчет|операци|до цели/i.test(text)));
+    if (full && step && !dialogue.saved?.enabled) dialogue.rememberTurn(text,step.result);
+    else if (full && !localOnly) {
       try {
         const remote = await dialogue.ask(text,AbortSignal.any([current.signal,AbortSignal.timeout(24_000)]),
           concept,premium?personality:undefined);
-        response = {text:remote.reply,source:"ai",conceptIds:response.conceptIds};
+        response = {text:remote.reply,source:remote.local?"local":"ai",conceptIds:response.conceptIds};
+        if(!remote.local) setOffline(false);
         expression = remote;
-      } catch (reason) { serviceError = explainError(reason); }
-    } else if (providerAccess && concept && (answer.remote || (answer.facet && answer.facet !== "source"))) {
-      try {
-        response = await explain({ text, concept, facet: answer.facet, mode, personality: premium ? personality : undefined,
-          signal: AbortSignal.any([current.signal, AbortSignal.timeout(22_000)]), onProgress: setPartial });
-      } catch (reason) { serviceError = explainError(reason); }
+      } catch (reason) { serviceError = explainError(reason); setOffline(true); }
     }
 
     await pause;
     if (current.signal.aborted) return;
     request.current = undefined;
     setLoading(false);
-    setPartial("");
+
     if (serviceError) setError(serviceError);
     appendReply(response, answer.intent, answer.facet, privateTurn);
     const reaction = expression || cue;
@@ -342,7 +359,8 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
 
   const latest = messages.at(-1);
   const topic = latest?.conceptIds?.[0];
-  const serviceLabel = full ? (dialogue.scope?"ИИ · со сводкой":"Диалог с ИИ") : providerAccess ? "ИИ для учебных тем" : "Локальный режим";
+  const serviceLabel = !full || offline ? "WIND работает без ИИ" : loading ? "WIND думает" :
+    phase==="reply" && latest?.source==="ai" ? "WIND отвечает" : "WIND на связи";
   return (
     <DialogSheet title="Чат с WIND" label={serviceLabel}
       className="dialog-sheet--wind-chat" onClose={onClose} covered={covered}
@@ -354,16 +372,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
         }} onPointerLeave={() => resetWindGaze(avatar.current)}>
         <div className="wind-chat-figure"><WindCharacter {...pose} artRef={avatar} activity="engaged" expression={phase} animated={!motionReduced && pageVisible} /></div>
       </div>
-      <DialogueSettings value={dialogue} available={!!aiAvailable} disabled={loading} onResume={value=>{
-        plan.current = value;
-        const prior = dialogue.saved;
-        if(!prior?.enabled || full || !prior.turns.length) return;
-        const lines = prior.turns.flatMap(({question,answer}):Message[]=>[
-          {from:"user",text:question,ephemeral:true,dialogue:true},
-          {from:"wind",text:answer,source:"ai",ephemeral:true,dialogue:true},
-        ]);
-        setMessages(previous=>[...previous.filter(m=>!m.dialogue),...lines]);
-      }}/>
+      <DialogueSettings value={dialogue} available={!!aiAvailable} disabled={loading}/>
       {deleting && <div className="mentor-delete">
         <p>Начать новый разговор и удалить историю чата и диалога? Настройки памяти, цели и операции сохранятся.</p>
         <button type="button" className="outline-button" onClick={clearConversation}>Удалить переписку</button>
@@ -378,7 +387,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
             <div className={`chat-message chat-message--${from}`} key={index}>
               <div className="chat-message-content">
                 <p><span className="visually-hidden">{from === "wind" ? "WIND. " : "Ты. "}</span>{text}</p>
-                {from === "wind" && source && (source !== "local" || providerAccess || full) &&
+                {from === "wind" && source && (source !== "local" || full) &&
                   <small className="mentor-source">{source === "ai" ? "Ответ ИИ" : source === "library" ? "Учебная база" : "Локальный ответ"}</small>}
                 {proposal && proposalId === proposal.id && <div className="mentor-proposal">
                   <small>{confirmation(proposal).detail}</small>
@@ -397,8 +406,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
             </div>
           );
         })}
-        {loading && partial && <div className="wind-chat-pending" aria-label="Ответ ИИ">{partial}</div>}
-        {loading && !partial && <div className="wind-chat-pending">
+        {loading && <div className="wind-chat-pending">
           <span className="wind-typing-dots" aria-hidden="true"><i /><i /><i /></span>
           WIND готовит ответ
         </div>}
@@ -438,7 +446,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
         <label className="visually-hidden" htmlFor="wind-message">Сообщение WIND</label>
         <input ref={input} id="wind-message" value={draft} onChange={(event) => setDraft(event.target.value)}
           autoComplete="off" maxLength={windTextLimit} placeholder="Напиши сообщение" />
-        <button type="submit" className="icon-button chat-send" aria-label="Отправить сообщение" disabled={!draft.trim() || loading || (full && dialogue.busy)}>
+        <button type="submit" className="icon-button chat-send" aria-label="Отправить сообщение" disabled={!draft.trim() || loading || dialogue.busy}>
           <Send size={19} />
         </button>
       </form>

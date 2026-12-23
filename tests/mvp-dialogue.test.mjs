@@ -19,7 +19,7 @@ const state = {
   "denc.finance.plan":JSON.stringify({goals:[{id:"f".repeat(32),name:"тайная цель",target:50000,saved:20000}]}),
   "denc.mvp.course":JSON.stringify({done:["budget-1","unknown"],skills:{"budget-2":{history:[{correct:false},{correct:false}]}}}),
 };
-const dialogue = {dialogueConsent:true,text:"Памаги мне с планом",style:"calm"};
+const dialogue = {terms:"wind-dialogue-v1",dialogueConsent:true,text:"Памаги мне с планом",style:"calm"};
 const answer = {reply:"С какой цели начнём?",emotion:"encouraging",gesture:"nod",intensity:.7};
 
 test("fixed-point distribution, month comparison and anonymized goal progress",()=>{
@@ -86,12 +86,24 @@ test("authenticated dialogue uses explicit consent, minimal context, isolated me
       body:JSON.stringify(body)});
     const result=await r.json();
     assert.equal(r.status,status,route+" "+result.error);
-    return route==="register"?{...result,cookie:r.headers.get("set-cookie").split(";")[0]}:result;
+    return ["login","register"].includes(route)?{...result,cookie:r.headers.get("set-cookie").split(";")[0]}:result;
   }
   const register=()=>send(null,"register",{email:randomUUID()+"@example.test",password:randomUUID(),consent:true,state});
-  const a=await register(), b=await register();
+  const credentials={email:randomUUID()+"@example.test",password:randomUUID()};
+  let a=await send(null,"register",{...credentials,consent:true,state});
+  const b=await register();
   const ask=(patch,status)=>send(a,"wind/dialogue",{...dialogue,...patch},status);
   await send(null,"wind/dialogue",dialogue,401);
+  await ask({},403);
+  const grant={terms:dialogue.terms,enabled:true};
+  await send(a,"wind/permission",{...grant,terms:"expired"},409);
+  await send(a,"wind/permission",grant);
+  await send(a,"logout",{});
+  a=await send(null,"login",credentials);
+  assert.equal((await send(a,"wind/permission")).enabled,true);
+  await send(b,"wind/dialogue",dialogue,403);
+  await send(b,"wind/permission",grant);
+  await ask({terms:"expired"},403);
   await ask({dialogueConsent:false},400);
   await ask({text:"пароль: example"},400);
   await ask({finance:{scope:"goals"}},400);
@@ -101,17 +113,21 @@ test("authenticated dialogue uses explicit consent, minimal context, isolated me
   assert.deepEqual(prefs.study.repeat,["Доходы и расходы"]);
   const first=await ask({memoryVersion:prefs.version,text:"У меня осталось 15 000 рублей"});
   assert.equal(first.emotion,"encouraging");
-  assert.doesNotMatch(calls[0].input,/тайная|скрытая|350050|example.test|Цель 1/);
+  assert.equal(first.local,true);
   assert.equal((await send(b,"wind/memory")).turns.length,0);
   await send(b,"wind/dialogue",{...dialogue,memoryVersion:first.memory.version},409);
   const second=await ask({memoryVersion:first.memory.version,text:"На две недели"});
   assert.match(second.reply,/1\s071,42/);
-  assert.match(calls[1].input,/15 000 рублей/);
-  await ask({memoryVersion:second.memory.version,finance:{consent:true,scope:"goals"}});
+  assert.equal(calls.length,0);
+  await ask({memoryVersion:second.memory.version,text:"Что можно улучшить?"});
+  assert.match(calls[0].input,/15 000 рублей/);
+  assert.doesNotMatch(calls[0].input,/тайная|скрытая|350050|example.test|Цель 1/);
+  await ask({});
+  await ask({memoryVersion:(await send(a,"wind/memory")).version,finance:{consent:true,scope:"goals"}});
   assert.match(calls[2].input,/40%/);
   assert.doesNotMatch(calls[2].input,/тайная|скрытая/);
   const memory=await send(a,"wind/memory");
-  assert.equal(memory.turns.length,2);
+  assert.equal(memory.turns.length,3);
   const paused=await send(a,"wind/memory",{action:"disable",version:memory.version});
   await ask({memoryVersion:paused.version},409);
   await ask({});
@@ -120,6 +136,8 @@ test("authenticated dialogue uses explicit consent, minimal context, isolated me
   assert.equal((await send(a,"wind/memory")).version,"");
   await ask({},502);
   await send(a,"chat",{consent:true,task:"overview",mode:"supportive",concepts:["budget"]},429);
+  await send(a,"wind/permission",{...grant,enabled:false});
+  await ask({},403);
   assert.equal(calls.length,5);
   assert.deepEqual((await send(a,"session")).state,state);
   if(env.DATABASE_URL) {
