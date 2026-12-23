@@ -190,6 +190,10 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
       log.scrollTop = Math.min(start, log.scrollHeight - log.clientHeight);
     };
     reveal();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", reveal);
+      return () => window.removeEventListener("resize", reveal);
+    }
     const observer = new ResizeObserver(reveal);
     observer.observe(log);
     return ()=>observer.disconnect();

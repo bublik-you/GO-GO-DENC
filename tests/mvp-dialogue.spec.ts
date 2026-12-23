@@ -40,6 +40,11 @@ test("local plan, keyboard-sized viewport, touch targets and reduced motion",asy
 
 test("consented dialogue reacts once, resumes and forgets on a signed-in phone",async({page})=>{
   test.skip(!process.env.E2E_BUILD,"compiled app with same-origin API");
+  const pageErrors:string[]=[];
+  page.on("pageerror",error=>pageErrors.push(error.message));
+  await page.addInitScript(() => { Object.defineProperty(AbortSignal, "any", {value:undefined, configurable:true});
+    Object.defineProperty(AbortSignal, "timeout", {value:undefined, configurable:true});
+    Object.defineProperty(window, "ResizeObserver", {value:undefined, configurable:true}); });
   const {createMvpServer}=await import("../server/mvp.mjs");
   const {createChat}=await import("../server/mentor.mjs");
   const socket=createServer().listen(0,"127.0.0.1");
@@ -110,5 +115,28 @@ test("consented dialogue reacts once, resumes and forgets on a signed-in phone",
     await expect(panel).toContainText("WIND работает без ИИ");
     await closeSettings.click();
     expect(calls.length).toBe(1);
+    await panel.getByRole("button",{name:"Закрыть",exact:true}).click();
+    for (const name of ["Финансы","Обучение","Профиль"]) {
+      await page.getByRole("navigation",{name:"Основная навигация"}).getByRole("button",{name,exact:true}).click();
+      await expect(page.getByRole("navigation",{name:"Основная навигация"})).toBeVisible();
+    }
+    expect(pageErrors).toEqual([]);
   } finally {server.close();}
+});
+
+test("chat failure is contained and can be retried without losing the page",async({page})=>{
+  await page.addInitScript(()=>{
+    const Native = window.ResizeObserver;
+    (window as any).__restoreResizeObserver=()=>{window.ResizeObserver=Native;};
+    window.ResizeObserver=class { constructor(){throw new Error("test observer failure");} } as unknown as typeof ResizeObserver;
+  });
+  await page.goto("./");
+  await page.getByRole("button",{name:"Пропустить",exact:true}).click();
+  await page.getByRole("button",{name:"Написать WIND",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Чат с WIND"});
+  await expect(dialog.getByRole("alert")).toContainText("Не удалось открыть чат");
+  await expect(page.getByRole("navigation",{name:"Основная навигация"})).toBeAttached();
+  await page.evaluate(()=>(window as any).__restoreResizeObserver());
+  await dialog.getByRole("button",{name:"Попробовать снова"}).click();
+  await expect(dialog.getByRole("textbox",{name:"Сообщение WIND"})).toBeVisible();
 });

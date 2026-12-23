@@ -85,3 +85,8 @@
 .dialog-sheet--wind-chat .chat-message-content {min-width:0}
 .wind-chat-connection[open] { scroll-padding-bottom:3.5rem; }
 .wind-chat-connection .wind-back-chat { position:sticky; bottom:0; width:100%; background:#fcfdf8; box-shadow:0 6px 0 6px #fcfdf8; }
+
+.wind-error-screen { min-height:100dvh; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:1rem; padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left)); background:#102820; color:#fff; }
+.wind-error-screen h1 { font-size:clamp(1.4rem,6vw,2rem); }
+.wind-error-screen p { max-width:32rem; line-height:1.5; }
+.wind-error-screen button { min-height:44px; }

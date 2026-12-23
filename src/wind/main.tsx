@@ -1,3 +1,5 @@
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
+import { installAbortCompatibility } from "./behavior/abortCompatibility";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/onest";
@@ -18,6 +20,8 @@ import "./styles/adaptive.css";
 
 import "./styles/mvp.css";
 
+installAbortCompatibility();
+
 const root = createRoot(document.getElementById("root")!);
 root.render(<div className="m-loading" role="status">Загружаю WIND…</div>);
-void bootstrap().then(session => root.render(<StrictMode><App initialSession={session}/></StrictMode>));
+void bootstrap().then(session => root.render(<StrictMode><AppErrorBoundary><App initialSession={session}/></AppErrorBoundary></StrictMode>));
