@@ -22,7 +22,7 @@ export function DialogSheet({ title, label, onClose, children, headerAside, cove
     if (!dialog) return;
     const opener = document.activeElement;
     if (typeof dialog.showModal === "function") dialog.showModal();
-    else dialog.setAttribute("open", "");
+    else { dialog.setAttribute("open", ""); dialog.dataset.nonmodalFallback = "true"; }
     if (openSheets++ === 0) {
       pageOverflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";

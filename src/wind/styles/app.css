@@ -231,6 +231,7 @@ svg { flex-shrink: 0; }
   box-shadow: 0 16px 64px #1115;
 }
 
+.dialog-sheet[data-nonmodal-fallback] { z-index: 1000; }
 .dialog-sheet[open] { animation: sheet-enter var(--motion-standard) var(--ease-out) both; }
 .dialog-sheet::backdrop { background: #071d17b0; }
 
