@@ -207,7 +207,7 @@ test("SQLite backup is readable and contains committed progress",async t => {
 });
 
 test("free MVP keeps the shared AI quota and account data while disabling payments", async t=>{
-  const {request} = await fixture(t,{...sandbox,WIND_FREE_MVP:"true",WIND_AI_FREE_DAILY:"5",WIND_AI_PREMIUM_DAILY:"35"});
+  const {request} = await fixture(t,{...sandbox,WIND_FREE_MVP:"true",WIND_AI_FREE_DAILY:"99",WIND_AI_PREMIUM_DAILY:"35"});
   assert.equal((await request("session")).freeMvp,true);
   assert.ok(Object.keys(await request("premium/course")).length > 1);
   assert.ok(Object.keys(await request("premium/simulators")).length > 1);
@@ -217,6 +217,7 @@ test("free MVP keeps the shared AI quota and account data while disabling paymen
   assert.equal(first.testPayments,false);
   const snapshot={"denc.mvp.course":JSON.stringify({done:["budget-1"]}),"denc.ledger.entry.one":"{}"};
   await request("state",{state:snapshot,revision:0},first);
+  await request("payments/webhook",{},undefined,403);
   await request("premium/checkout",{test:true,renew:true},first,403);
   await request("premium/request",{},first,403);
   await request("premium/cancel",{},first,403);
