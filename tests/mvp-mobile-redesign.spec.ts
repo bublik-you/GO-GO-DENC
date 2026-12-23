@@ -66,3 +66,18 @@ test("four tabs stay usable on mobile and retain real finance data",async({page}
   await expect(input).toBeInViewport({ratio:1});
   await expect(chat.getByRole("button",{name:"Отправить сообщение"})).toBeInViewport({ratio:1});
 });
+
+test("four tabs remain navigable with enlarged text",async({page})=>{
+  test.setTimeout(60_000);
+  await page.setViewportSize({width:320,height:740});
+  await page.goto("./");
+  await page.getByRole("button",{name:"Пропустить",exact:true}).click();
+  await page.addStyleTag({content:"html { font-size: 125% !important; }"});
+  const nav=page.getByRole("navigation",{name:"Основная навигация"});
+  for(const name of ["WIND","Обучение","Финансы","Профиль"]){
+    const button=nav.getByRole("button",{name,exact:true});
+    await button.click();
+    await expect(button).toHaveAttribute("aria-current","page");
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+  }
+});

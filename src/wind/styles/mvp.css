@@ -189,3 +189,9 @@ body { background:#10241f; }
   inset-inline-end:env(safe-area-inset-right, 0px);
   inline-size:min(calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - var(--page-gutter) * 2), 32rem);
 }
+.m-home,.m-home-chat {grid-template-columns:minmax(0,1fr);}
+.m-home > *,.m-home-chat > * {min-width:0;}
+@media (max-width:24rem) {
+  .m-shell .app-header {flex-wrap:wrap;row-gap:.3rem;}
+  .m-shell .wind-header-actions {margin-inline-start:auto;}
+}
