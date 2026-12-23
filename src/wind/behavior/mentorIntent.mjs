@@ -1,3 +1,4 @@
+import { hasSecret } from "../../../server/dialogue-shared.mjs";
 import { classifyWindMessage, normalizeWindMessage } from "./windConversation.mjs";
 
 const expenses = [
@@ -19,7 +20,7 @@ const incomes = [
 ];
 
 export function sensitive(text) {
-  return ["private", "urgent"].includes(classifyWindMessage(text)) ||
+  return hasSecret(text) || ["private", "urgent"].includes(classifyWindMessage(text)) ||
     /[\w.%+-]+@[\w.-]+\.[a-z]{2,}|(?:\d[ ()-]*){10}|(?:смс|код|пароль|cvv|pin|cvc|паспорт|снилс).{0,16}\d{3,}/i.test(text);
 }
 

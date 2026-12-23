@@ -5,12 +5,12 @@ import { formatRubles, transactionCategories, type ExpenseCategory, type Transac
 import { getControlMode, type ControlMode, type WindPreferences } from "./wind";
 
 export type WindEmotion =
-  | "calm" | "curious" | "thinking" | "doubtful" | "happy"
+  | "neutral" | "encouraging" | "proud" | "playful" | "calm" | "curious" | "thinking" | "doubtful" | "happy"
   | "surprised" | "concerned" | "serious" | "angry" | "celebrate" | "resting" | "listening";
 
 export type WindEffect = "sun";
-export type WindGesture = "point" | "cross" | "wave" | "listen" | "explain" | "walk";
-export type WindChatPhase = "welcome" | "attentive" | "thinking" | "reply";
+export type WindGesture = "none" | "nod" | "ponder" | "celebrate" | "tilt" | "point" | "cross" | "wave" | "listen" | "explain" | "walk";
+export type WindChatPhase = "idle" | "welcome" | "attentive" | "thinking" | "reply";
 
 export type WindEvent =
   | { type: "purchase"; transaction: Transaction; planned: boolean }
@@ -57,6 +57,7 @@ export function windReplyEmotion(intent: WindIntent): WindEmotion {
 
 export function conversationPose(phase: WindChatPhase, replyEmotion: WindEmotion):
   { emotion: WindEmotion; gesture?: WindGesture } {
+  if (phase === "idle") return { emotion:"neutral" };
   if (phase === "thinking") return { emotion: "thinking" };
   if (phase === "attentive") return { emotion: "listening", gesture: "listen" };
   if (phase === "welcome") return { emotion: "happy", gesture: "wave" };
@@ -181,4 +182,23 @@ export function reactionFor(event: WindEvent, mode: ControlMode, preferences: Wi
       emotion: "happy", gesture: "wave", priority: 0, message: "Привет! Можно продолжить с привычной темы или просто поговорить.",
     } : undefined;
   }
+}
+
+// Offline cues are intentionally conservative. In a live dialogue the validated
+// reply from the provider owns both the message and the expression.
+export function localMilestone(text:string):{
+  text:string; emotion:WindEmotion; gesture:WindGesture; intensity:number
+} | undefined {
+  const cue=text.toLowerCase().replaceAll("ё","е");
+  if (/мне тревожно|боюсь.{0,30}(?:платеж|долг|денег)|не хватает (?:денег )?на (?:еду|жилье|аренду)/.test(cue)) {
+    return {text:"Давай разберёмся без спешки. На первом месте еда, жильё и лекарства. Сколько денег осталось и когда будет следующее поступление?",
+      emotion:"concerned",gesture:"tilt",intensity:.3};
+  }
+  if (/\?|(?:^|\s)(?:не|если|как|бы|но|чтобы)(?:\s|$)/.test(cue)) return;
+  if (/(?:наконец|впервые|удалось|получилось).{0,30}(?:накоп|отлож|скоп)|(?:закрыл[аи]?|погасил[аи]?) (?:весь |последний )?(?:кредит|долг)|дотянул[аи]? до зарплаты без долгов/.test(cue))
+    return {text:"Это здорово! Что помогло тебе справиться? Давай подумаем, как повторить этот успех.",emotion:"proud",gesture:"celebrate",intensity:.85};
+  if (/^ого[,! ]+.{0,28}(?:потратил|ушло|траты)/.test(cue))
+    return {text:"Сумма оказалась неожиданной? В «Финансах» можно сравнить категории за месяц. С какой начнём?",emotion:"surprised",gesture:"tilt",intensity:.6};
+  if (/^пошути (?:про|о) (?:бюджет|деньг|накоплен)/.test(cue))
+    return {text:"Копилка попросила прибавку. Говорит, мелочь уже не мотивирует.",emotion:"playful",gesture:"tilt",intensity:.65};
 }

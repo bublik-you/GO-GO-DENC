@@ -57,3 +57,31 @@
   .mentor-proposal { padding-inline: 0; }
   .mentor-proposal button { padding-inline: .5rem; }
 }
+
+.dialog-sheet--wind-chat .wind-chat-connection { margin: 0; padding: 0 .7rem; flex-shrink: 0; }
+.dialog-sheet--wind-chat .wind-chat-connection summary { min-height: 44px; align-content: center; }
+.dialog-sheet--wind-chat .wind-chat-connection[open] {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 8rem;
+  padding-bottom: .75rem;
+}
+.dialog-sheet--wind-chat .sheet-surface:has(.wind-chat-connection[open]) > :not(.sheet-heading,.wind-chat-connection) { display:none; }
+.wind-chat-connection :is(fieldset, section) { display:grid; gap:.6rem; padding:0; border:0; margin:0 0 .7rem; min-width:0; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; }
+.wind-chat-connection section { padding-top:.7rem; border-top: 1px solid var(--line); }
+.wind-chat-connection label { display:flex; gap:.35rem; align-items:center; min-height:44px; font-weight:600; }
+.wind-chat-connection label:has(select,input[type="month"]) { align-items:stretch; flex-direction:column; }
+.wind-chat-connection :is(select,input[type="month"]) { border:1px solid var(--line); background:white; border-radius:.6rem; color:inherit; padding:.4rem; width:100%; min-width:0; font-size:1rem; min-height:44px; }
+.wind-chat-connection input[type="checkbox"] { flex-shrink:0; height:1.15rem; width:1.15rem; }
+.dialog-sheet--wind-chat .sheet-surface :is(button,.chat-prompts button) { min-width:44px; min-height:44px; }
+.dialog-sheet--wind-chat .chat-prompts { flex-wrap:nowrap; overflow-x:auto; flex:none; }
+.dialog-sheet--wind-chat .chat-prompts button { flex-shrink:0; }
+.dialog-sheet--wind-chat .chat-message { animation:wind-message-in .2s ease-out; }
+@keyframes wind-message-in { from {opacity:0; transform:translateY(4px)} }
+@media (prefers-reduced-motion: reduce) { .dialog-sheet--wind-chat .chat-message {animation:none} }
+.dialog-sheet--wind-chat[data-compact] .sheet-surface .chat-prompts {display:none}
+.dialog-sheet--wind-chat[data-compact] .sheet-surface:focus-within .mentor-tools {display:none}
+.dialog-sheet--wind-chat .chat-message-content {min-width:0}
+.wind-chat-connection[open] { scroll-padding-bottom:3.5rem; }
+.wind-chat-connection .wind-back-chat { position:sticky; bottom:0; width:100%; background:#fcfdf8; box-shadow:0 6px 0 6px #fcfdf8; }

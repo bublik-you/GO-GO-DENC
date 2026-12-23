@@ -38,12 +38,14 @@ export async function metrics(db, now = Date.now()) {
     };
     const [usage] = await q(`SELECT COUNT(DISTINCT account) AS users, SUM(calls) AS calls,
       SUM(estimated_cents) AS cents FROM ai_usage`);
+    const [provider] = await q("SELECT SUM(tokens) AS tokens, SUM(errors) AS errors, SUM(unreported) AS missing FROM wind_provider_daily");
     const [waiting] = await q("SELECT COUNT(*) AS n FROM accounts WHERE requested_at IS NOT NULL");
     return {
       events: counts, visitors: people.length, registration: convert("registration"),
       freeCompletion: convert("free_complete"), sandboxPremium: convert("payment"),
       d1: retention(1), d7: retention(7), tasksPerVisitor: mean("tasks"), windTurnsPerVisitor: mean("turns"),
       requestsForPremium: Number(waiting.n), aiReservedCalls: Number(usage.calls),
+      aiTokens:Number(provider.tokens), aiErrors:Number(provider.errors), aiMissingUsage:Number(provider.missing),
       aiEstimatedRubPerAiUser: rate(Number(usage.cents), Number(usage.users) * 100),
     };
   });

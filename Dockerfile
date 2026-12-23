@@ -17,6 +17,8 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/server ./server
 COPY --from=build --chown=node:node /app/src/wind-knowledge/data ./src/wind-knowledge/data
 COPY --from=build --chown=node:node /app/src/wind/mvp/plans.json ./src/wind/mvp/plans.json
+COPY --from=build --chown=node:node /app/src/wind/course/education.config.json /app/src/wind/course/route.mjs ./src/wind/course/
+COPY --from=build --chown=node:node /app/src/wind/course/library/approved.json ./src/wind/course/library/approved.json
 USER node
 EXPOSE 8788
 CMD ["node", "server/mvp.mjs"]
