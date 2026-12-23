@@ -2,7 +2,7 @@ import { aims, habits, styles, emotions, gestures, budgetStep, hasSecret } from 
 import { financialContext, memoryFor, saveMemory } from "./wind-context.mjs";
 import { HttpError } from "./mvp-billing.mjs";
 
-const fields = new Set(["dialogueConsent","text","style","context","memoryVersion","finance","concept","personality"]);
+const fields = new Set(["terms","dialogueConsent","text","style","context","memoryVersion","finance","concept","personality"]);
 const valid = text => typeof text === "string" && text.trim() && text.length <= 500 && !hasSecret(text);
 const invalid = () => new HttpError(400,"invalid_request");
 const tone = {
@@ -48,9 +48,9 @@ export async function prepareDialogue({db,account,body,premium}, library, person
       ', intensity от 0 до 1. Формат {"reply":"…","emotion":"neutral","gesture":"none","intensity":0.5}.',
     input:JSON.stringify(input),
   };
-  return { question, async finish(result) {
+  return { question, step, async finish(result) {
     const answer = [input.calculation, result.reply].filter(Boolean).join("\n\n");
-    const turn = {question:body.text,answer};
+    const turn = {question:body.text,answer,local:!!result.local};
     let updated;
     if (memory && !finance) {
       updated = await saveMemory(db,account,{...memory,style:body.style,plan:step?.plan,turns:[...memory.turns,turn].slice(-6)});

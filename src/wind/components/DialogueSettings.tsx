@@ -1,28 +1,33 @@
 import { useEffect, useRef, useState } from "react";
 import { aims, habits, styles, type Plan } from "../../../server/dialogue-shared.mjs";
+import { useLocalStorage } from "../hooks/useLocalStorage";
 import { api, flush, signedIn } from "../mvp/client";
 import { localLedgerDate } from "../data/ledger";
 import type { ControlMode } from "../data/wind";
 import type { Personality } from "../mvp/model";
 import type { WindGesture, WindEmotion } from "../data/windReactions";
 
-type Turn = {question:string; answer:string};
+type Permission = {terms:string;enabled:boolean;decided:boolean};
+type Turn = {local?:boolean;question:string; answer:string};
 type Memory = {
   enabled:boolean; version:string; turns:Turn[]; plan?:Plan; style?:string; habit:number; aim:number;
   study?:{completed:string[];repeat:string[]};
 };
-type Reply = {reply:string;emotion:WindEmotion;gesture:WindGesture;intensity:number;memory?:Memory};
+type Reply = {local?:boolean;reply:string;emotion:WindEmotion;gesture:WindGesture;intensity:number;memory?:Memory};
 const scopes:Record<string,string> = {
   totals:"Доходы, расходы и остаток", categories:"Расходы по категориям",
   trend:"Сравнение с прошлым месяцем", goals:"Прогресс первых пяти целей",
 };
 export function useDialogue(mode:ControlMode, onReset:()=>void) {
   const account = signedIn();
-  const [service,setService] = useState<"local"|"lesson"|"dialogue">("local");
+  const [pendingConsent,setPendingConsent]=useState<boolean>();
+  const [permission,setPermission] = useState<Permission>();
   const [saved,setSaved] = useState<Memory>();
   const [busy,setBusy] = useState(account);
   const [warning,setWarning] = useState("");
-  const [style,setStyle] = useState({supportive:"friendly",demanding:"calm",maximum:"strict"}[mode]);
+  const initialStyle={supportive:"friendly",demanding:"calm",maximum:"strict"}[mode];
+  const [style,setStyle] = useLocalStorage("denc.wind.chatStyle",initialStyle,
+    v=>typeof v==="string" && Object.hasOwn(styles,v)?v:initialStyle);
   const [habit,setHabit] = useState(0);
   const [aim,setAim] = useState(0);
   const [scope,setScope] = useState("");
@@ -31,11 +36,13 @@ export function useDialogue(mode:ControlMode, onReset:()=>void) {
   useEffect(()=>{
     if (!account) return;
     const controller = new AbortController();
-    api<Memory>("wind/memory",undefined,AbortSignal.any([controller.signal,AbortSignal.timeout(8000)]))
-      .then(data=>{
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(8000)]);
+    Promise.all([api<Memory>("wind/memory",undefined,signal),api<Permission>("wind/permission",undefined,signal)])
+      .then(([data,access])=>{
         if(controller.signal.aborted) return;
         setSaved(data);
-        if(data.enabled && data.style) setStyle(data.style);
+        setPermission(access);
+
         setHabit(data.habit);
         setAim(data.aim);
       }).catch(()=>{if(!controller.signal.aborted) setWarning("Не удалось загрузить память. Открой чат заново.");})
@@ -43,10 +50,21 @@ export function useDialogue(mode:ControlMode, onReset:()=>void) {
     return ()=>controller.abort();
   },[account]);
 
-  function select(next:typeof service) {
-    recent.current = [];
-    setService(next);
+  function clearRecent() {
+    recent.current=[];
     setScope("");
+  }
+  async function consent(enabled:boolean) {
+    setPendingConsent(enabled);
+    setBusy(true);
+    setWarning("");
+    try {
+      setPermission(await api<Permission>("wind/permission",{terms:permission?.terms,enabled}));
+      clearRecent();
+    } catch {
+      setPermission(undefined);
+      setWarning("Изменение не подтверждено сервером. Открой чат заново и проверь настройку.");
+    } finally {setPendingConsent(undefined);setBusy(false);}
   }
   async function edit(action:"forget"|"disable"|"save"|"new") {
     setBusy(true);
@@ -60,60 +78,62 @@ export function useDialogue(mode:ControlMode, onReset:()=>void) {
         setAim(data.aim);
       }
       recent.current = [];
-      if (action === "forget") setStyle({supportive:"friendly",demanding:"calm",maximum:"strict"}[mode]);
-      if (action !== "save") { select("local"); onReset(); }
+
+      if (action !== "save") { clearRecent(); onReset(); }
       return true;
     } catch {
       setWarning("Память не изменилась. Проверь подключение и открой чат заново.");
       return false;
     } finally { setBusy(false); }
   }
+  function rememberTurn(question:string,answer:string){
+    recent.current=[...recent.current,{question,answer}].slice(-2);
+  }
   async function ask(text:string,signal:AbortSignal,concept?:string,personality?:Personality) {
     const finance = scope ? {consent:true,scope,month} : undefined;
     setScope("");
     if (finance && !await flush()) throw new Error("sync");
     const result = await api<Reply>("wind/dialogue",{
-      dialogueConsent:true,text,style,concept,personality,finance,
+      terms:permission?.terms,dialogueConsent:true,text,style,concept,personality,finance,
       ...(saved?.enabled ? {memoryVersion:saved.version} : {context:recent.current}),
     },signal);
     if(result.memory) setSaved(result.memory);
-    if (!finance) recent.current = [...recent.current,{question:text,answer:result.reply}].slice(-2);
+    if (!finance && !saved?.enabled) rememberTurn(text,result.reply);
     return result;
   }
-  return {account,service,select,saved,busy,warning,style,setStyle,habit,setHabit,aim,setAim,
-    scope,setScope,month,setMonth,ask,edit};
+  return {account,pendingConsent,permission,consent,clearRecent,saved,busy,warning,style,setStyle,habit,setHabit,aim,setAim,
+    scope,setScope,month,setMonth,ask,edit,rememberTurn};
 }
 type Settings = ReturnType<typeof useDialogue>;
 
-export function DialogueSettings({value:d,available,disabled,onResume}:{
-  value:Settings; available:boolean;disabled:boolean;onResume:(plan?:Plan)=>void;
+export function DialogueSettings({value:d,available,disabled}:{
+  value:Settings; available:boolean;disabled:boolean;
 }) {
   const [forget,setForget] = useState(false);
   const panel = useRef<HTMLDetailsElement>(null);
-  const open = d.service==="dialogue";
+  const open = !!d.permission?.enabled;
+  useEffect(()=>{
+    if(available && d.permission && !d.permission.decided && panel.current) panel.current.open=true;
+  },[available,d.permission]);
   const saved = d.saved;
   if (!available && !d.account) return null;
   return <details className="wind-chat-connection" ref={panel}>
-    <summary>{available?"Подключение ИИ":"Память WIND"}{saved?.enabled?" · память включена":""}</summary>
+    <summary>Настройки WIND{saved?.enabled?" · память включена":""}</summary>
     <fieldset disabled={disabled || d.busy}>
-      {available && <>
-        <p>Учебный режим передаёт модели только темы, тип вопроса и стиль.</p>
-        <label><input type="checkbox" checked={d.service==="lesson"} onChange={e=>{ d.select(e.target.checked?"lesson":"local"); if(open) onResume(); }}/>
-          Разрешить ИИ объяснять темы в этом чате</label>
+      {d.permission && (available || open) && <>
         <p>В диалоге Yandex AI Studio получает текст, стиль и до трёх последних пар реплик. Если включена память, также получит выбранные сведения и учебные темы. Используй тестовые данные без реквизитов и паролей. ИИ может ошибаться.</p>
-        <label><input type="checkbox" checked={open} onChange={e=>{
-          d.select(e.target.checked?"dialogue":"local");
-          onResume(e.target.checked && saved?.enabled?saved.plan:undefined);
-        }}/>Разрешить передачу сообщений для диалога с ИИ</label>
-        {open && <>
-          <label>Стиль общения<select value={d.style} onChange={e=>d.setStyle(e.target.value)}>
-            {Object.entries(styles).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
+        <p>Выбор сохранится для аккаунта. Изменить его можно здесь. Память и сводки подключаются отдельно.</p>
+        <label><input type="checkbox" checked={d.pendingConsent??open} onChange={e=>void d.consent(e.target.checked)}/>Разрешить передачу сообщений для диалога с ИИ</label>
+        {!d.permission.decided && <button type="button" className="outline-button" onClick={()=>void d.consent(false)}>Продолжить без ИИ</button>}
+      </>}
+      <label>Стиль общения<select value={d.style} onChange={e=>d.setStyle(e.target.value)}>
+        {Object.entries(styles).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
+      {open && available && <>
           <p>Только для следующего вопроса можно передать сводку из «Финансов» по всем кошелькам. Реплики со сводками в память не попадут.</p>
           <label>Разрешить передать<select value={d.scope} onChange={e=>d.setScope(e.target.value)}>
             <option value="">Не передавать данные</option>
             {Object.entries(scopes).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
           {d.scope && d.scope!=="goals" && <label>Месяц<input type="month" value={d.month} onChange={e=>d.setMonth(e.target.value)}/></label>}
-        </>}
       </>}
       {saved && <section>
         <strong>Память WIND · {saved.enabled?"включена":"выключена"}</strong>
@@ -140,6 +160,6 @@ export function DialogueSettings({value:d,available,disabled,onResume}:{
       </section>}
     </fieldset>
     {d.warning && <p role="alert">{d.warning}</p>}
-    <button className="outline-button wind-back-chat" type="button" onClick={()=>{ if(panel.current) panel.current.open=false; }}>Вернуться в чат</button>
+    <button disabled={d.busy} className="outline-button wind-back-chat" type="button" onClick={()=>{ if(panel.current) panel.current.open=false; }}>Вернуться в чат</button>
   </details>;
 }
