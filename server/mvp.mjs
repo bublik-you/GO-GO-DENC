@@ -261,6 +261,10 @@ export async function createMvpServer({ env = process.env, now = Date.now, chat 
         await db.run(query => query("INSERT INTO events VALUES (?,?,?,?)", id ?? null, visitor, now(), body.name));
         return json({ ok: true });
       }
+      if (freeMvp && method === "GET" && ["premium/course", "premium/simulators"].includes(route)) {
+        const source = route === "premium/course" ? "./mvp-course.json" : "./simulators.json";
+        return json(JSON.parse(await readFile(new URL(source, import.meta.url), "utf8")));
+      }
       if (!account) throw new HttpError(401, "auth");
       if (route === "state" && method === "PUT") {
         const state = stateJSON(body.state);

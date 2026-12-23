@@ -18,3 +18,4 @@ android/.gradle/
 android/**/build/
 *.jks
 *.keystore
+android/local.properties

@@ -23,7 +23,20 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Install Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        run: |
+          if [ -f "$ANDROID_HOME/platforms/android-35/android.jar" ] && [ -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ]; then
+            echo "SDK components are already installed"
+          else
+            set +e
+            sdkmanager 'platforms;android-35' 'build-tools;35.0.0' > "$RUNNER_TEMP/sdk-log" 2>&1
+            result=$?
+            set -e
+            cat "$RUNNER_TEMP/sdk-log"
+            if [ "$result" -ne 0 ]; then
+              while IFS= read -r line; do echo "::error::$line"; done < "$RUNNER_TEMP/sdk-log"
+              exit "$result"
+            fi
+          fi
       - name: Build test APK
         working-directory: android
         run: gradle --no-daemon assembleDebug
