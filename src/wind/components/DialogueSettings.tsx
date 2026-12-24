@@ -25,6 +25,9 @@ export function useDialogue(mode:ControlMode, onReset:()=>void) {
   const [saved,setSaved] = useState<Memory>();
   const [busy,setBusy] = useState(account);
   const [warning,setWarning] = useState("");
+  const [loadError,setLoadError] = useState("");
+  const [memoryError,setMemoryError] = useState(false);
+  const [attempt,setAttempt] = useState(0);
   const initialStyle={supportive:"friendly",demanding:"calm",maximum:"strict"}[mode];
   const [style,setStyle] = useLocalStorage("denc.wind.chatStyle",initialStyle,
     v=>typeof v==="string" && Object.hasOwn(styles,v)?v:initialStyle);
@@ -37,18 +40,27 @@ export function useDialogue(mode:ControlMode, onReset:()=>void) {
     if (!account) return;
     const controller = new AbortController();
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(8000)]);
-    Promise.all([api<Memory>("wind/memory",undefined,signal),api<Permission>("wind/permission",undefined,signal)])
-      .then(([data,access])=>{
+    setBusy(true);
+    setLoadError("");
+    let permissionError:unknown;
+    Promise.all([api<Memory>("wind/memory",undefined,signal).catch(()=>undefined),
+      api<Permission>("wind/permission",undefined,signal).catch(error=>{permissionError=error;return undefined;})])
+      .then(([memory,access])=>{
         if(controller.signal.aborted) return;
-        setSaved(data);
-        setPermission(access);
-
-        setHabit(data.habit);
-        setAim(data.aim);
-      }).catch(()=>{if(!controller.signal.aborted) setWarning("Не удалось загрузить память. Открой чат заново.");})
-      .finally(()=>{if(!controller.signal.aborted) setBusy(false);});
+        if(memory) {
+          setSaved(memory); setMemoryError(false);
+          setHabit(memory.habit); setAim(memory.aim);
+        } else { setSaved(undefined); setMemoryError(true); }
+        if(access) setPermission(access);
+        else {
+          setPermission(undefined);
+          const error=permissionError;
+          setLoadError(error instanceof Error && ["auth","origin_denied","rate_limit","service_unavailable","not_found"].includes(error.message)
+            ? error.message : error instanceof Error && ["TimeoutError","AbortError"].includes(error.name) ? "timeout" : "network");
+        }
+      }).finally(()=>{if(!controller.signal.aborted) setBusy(false);});
     return ()=>controller.abort();
-  },[account]);
+  },[account,attempt]);
 
   function clearRecent() {
     recent.current=[];
@@ -60,9 +72,11 @@ export function useDialogue(mode:ControlMode, onReset:()=>void) {
     setWarning("");
     try {
       setPermission(await api<Permission>("wind/permission",{terms:permission?.terms,enabled}));
+      setLoadError("");
       clearRecent();
     } catch {
       setPermission(undefined);
+      setLoadError("consent_failed");
       setWarning("Изменение не подтверждено сервером. Открой чат заново и проверь настройку.");
     } finally {setPendingConsent(undefined);setBusy(false);}
   }
@@ -101,7 +115,8 @@ export function useDialogue(mode:ControlMode, onReset:()=>void) {
     if (!finance && !saved?.enabled) rememberTurn(text,result.reply);
     return result;
   }
-  return {account,pendingConsent,permission,consent,clearRecent,saved,busy,warning,style,setStyle,habit,setHabit,aim,setAim,
+  const retry=()=>setAttempt(n=>n+1);
+  return {account,loadError,memoryError,retry,pendingConsent,permission,consent,clearRecent,saved,busy,warning,style,setStyle,habit,setHabit,aim,setAim,
     scope,setScope,month,setMonth,ask,edit,rememberTurn};
 }
 type Settings = ReturnType<typeof useDialogue>;
@@ -159,6 +174,7 @@ export function DialogueSettings({value:d,available,disabled}:{
         </>}
       </section>}
     </fieldset>
+    {d.memoryError && <p role="status">Память временно недоступна. Новые сообщения в неё не сохраняются.</p>}
     {d.warning && <p role="alert">{d.warning}</p>}
     <button disabled={d.busy} className="outline-button wind-back-chat" type="button" onClick={()=>{ if(panel.current) panel.current.open=false; }}>Вернуться в чат</button>
   </details>;

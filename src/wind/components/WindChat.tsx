@@ -12,6 +12,7 @@ import { contextGreeting, localWindReply, type WindChatContext, type WindChatMem
 import type { WindReply } from "../behavior/windApi";
 import { confirmation, explainError, propose, readConversation, shortcut, type ChatLine, type Destination } from "../behavior/mentor";
 import { sensitive } from "../behavior/mentorIntent.mjs";
+import { getSessionStatus, flush } from "../mvp/client";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import type { Personality } from "../mvp/model";
 import "../styles/mentor.css";
@@ -343,7 +344,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
     request.current = undefined;
     setLoading(false);
 
-    if (serviceError) setError(serviceError);
+    if (serviceError) { setError(serviceError); return; }
     appendReply(response, answer.intent, answer.facet, privateTurn);
     const reaction = expression || cue;
     if (reaction) {
@@ -377,6 +378,27 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
         <div className="wind-chat-figure"><WindCharacter {...pose} artRef={avatar} activity="engaged" expression={phase} animated={!motionReduced && pageVisible} /></div>
       </div>
       <DialogueSettings value={dialogue} available={!!aiAvailable} disabled={loading}/>
+      {(!full || offline || dialogue.memoryError) && <details className="wind-diagnostics">
+        <summary>{full && !offline ? "Состояние памяти WIND" : "Почему WIND работает без ИИ?"}</summary>
+        <p>{!dialogue.account && getSessionStatus()==="timeout" ? "Сервер не ответил вовремя при запуске." :
+          !dialogue.account && getSessionStatus()==="network" ? "Не удалось связаться с сервером при запуске." :
+          !dialogue.account && getSessionStatus()==="denied" ? "Сервер отклонил проверку сессии." :
+          !dialogue.account && getSessionStatus()==="invalid_response" ? "Сервер вернул неожиданный ответ при запуске." :
+          !dialogue.account && getSessionStatus()==="static" ? "На этой статической версии сервер ИИ недоступен." :
+          !dialogue.account ? "В этом браузере нет активного входа. Войди в аккаунт через профиль." :
+          !aiAvailable ? "В сессии сервер сообщает, что ИИ недоступен." :
+          dialogue.busy ? "Проверяем настройки и согласие." :
+          dialogue.loadError ? ({auth:"Сессия истекла. Войди снова.",origin_denied:"Сервер отклонил запрос из-за проверки источника.",rate_limit:"Слишком много запросов. Попробуй позже.",service_unavailable:"Сервис настроек временно недоступен.",not_found:"Сервер не поддерживает проверку согласия. Проверь версию приложения на сервере.",consent_failed:"Сервер не подтвердил изменение согласия. Повтори проверку настроек.",timeout:"Проверка согласия заняла слишком много времени.",network:"Не удалось проверить согласие. Проверь подключение."}[dialogue.loadError] ?? "Не удалось проверить согласие.") :
+          !dialogue.permission?.enabled ? "Разрешение на диалог с ИИ выключено или ещё не получено. Его можно изменить в настройках WIND." :
+          offline ? "Последний запрос ИИ завершился ошибкой. Подробность показана в чате." :
+          "Память временно недоступна. Диалог с ИИ доступен без неё."}</p>
+        {offline && error && <p>Последний запрос: {error}</p>}
+        <p>Вход: {dialogue.account ? "есть" : "нет"}. ИИ в сессии: {aiAvailable ? "доступен" : "недоступен"}. Согласие: {dialogue.permission ? (dialogue.permission.enabled ? "включено" : "выключено") : "не проверено"}. Память: {dialogue.memoryError ? "недоступна" : "без ошибки загрузки"}.</p>
+        <p>Service Worker: {typeof navigator !== "undefined" && navigator.serviceWorker?.controller ? "активен" : "не управляет страницей"}. Безопасное соединение: {window.isSecureContext ? "да" : "нет"}.</p>
+        <p>Проверка подключения и настройки выполняется без отправки текста переписки и финансовых записей.</p>
+        {dialogue.account && aiAvailable && <button className="outline-button" type="button" disabled={dialogue.busy || loading} onClick={dialogue.retry}>Повторить проверку настроек</button>}
+        {!dialogue.account && getSessionStatus()!=="connected" && <button className="outline-button" type="button" onClick={()=>void flush().then(ok=>{if(ok) location.reload();})}>Повторить подключение</button>}
+      </details>}
       {deleting && <div className="mentor-delete">
         <p>Начать новый разговор и удалить историю чата и диалога? Настройки памяти, цели и операции сохранятся.</p>
         <button type="button" className="outline-button" onClick={clearConversation}>Удалить переписку</button>
@@ -391,7 +413,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
             <div className={`chat-message chat-message--${from}`} key={index}>
               <div className="chat-message-content">
                 <p><span className="visually-hidden">{from === "wind" ? "WIND. " : "Ты. "}</span>{text}</p>
-                {from === "wind" && source && (source !== "local" || full) &&
+                {from === "wind" && source &&
                   <small className="mentor-source">{source === "ai" ? "Ответ ИИ" : source === "library" ? "Учебная база" : "Локальный ответ"}</small>}
                 {proposal && proposalId === proposal.id && <div className="mentor-proposal">
                   <small>{confirmation(proposal).detail}</small>
