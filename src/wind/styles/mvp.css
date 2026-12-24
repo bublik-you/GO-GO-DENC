@@ -134,13 +134,10 @@ body { background:#10241f; }
 .m-home-progress > div {display:flex;justify-content:space-between;gap:.5rem;}
 .m-home-progress progress {width:100%;}
 .m-home-progress small {justify-self:end;color:#c5d6c9;}
-.m-quick-links {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;}
-.m-quick-links button {min-width:0;min-height:5rem;display:grid;place-items:center;align-content:center;gap:.3rem;color:#f5f5ef;background:#102f25;border:1px solid #426358;border-radius:.9rem;padding:.35rem .15rem;font-size:clamp(.63rem,2.7vw,.76rem);font-weight:700;overflow-wrap:anywhere;}
-.m-quick-links svg {width:23px;height:23px;}
 @media (max-width:44.99rem) {
   .m-shell .app-header {--header-height:4rem;margin-bottom:.6rem;}
   .m-home {gap:.7rem;}
-  .m-intro {grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:.5rem;}
+  .m-intro {grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:.5rem;}
   .m-stage,.m-home:not([data-welcome=true]) .m-stage {min-height:0;max-height:none;}
   .m-actor,.m-home:not([data-welcome=true]) .m-actor {width:100%;}
   .m-orbit {display:none;}
@@ -180,7 +177,6 @@ body { background:#10241f; }
 .m-shell .nav-item--home {font-size:.75rem;}
 @media (max-width:44.99rem) {.m-shell button,.m-shell select {min-width:44px;min-height:44px;}}
 .m-daily small {font-size:.875rem;}
-.m-quick-links button {font-size:clamp(.6875rem,2.9vw,.75rem);}
 @media (max-width:44.99rem) {.m-copy h1 {font-size:clamp(1.375rem,5.8vw,1.5rem)!important;}}
 /* Keep content and the dock clear of asymmetric landscape cutouts. */
 .m-shell {padding-inline:env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);}

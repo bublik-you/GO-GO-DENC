@@ -97,5 +97,6 @@
 .wind-guest-notice {flex:none; padding:.5rem .7rem; border:1px solid var(--line); border-radius:.65rem;}
 .wind-guest-notice p {margin:0 0 .4rem; line-height:1.4;}
 .wind-guest-notice button {min-height:44px;}
+.dialog-sheet--wind-chat[data-compact] .wind-guest-notice {display:none;}
 .dialog-sheet--wind-chat .sheet-surface:has(.wind-diagnostics[open]) > :not(.sheet-heading,.wind-diagnostics) {display:none;}
 .wind-diagnostics[open] {overflow:auto;min-height:8rem;flex:1 1 auto;padding-bottom:.7rem;}

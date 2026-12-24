@@ -139,7 +139,7 @@ export default function App({initialSession}:{initialSession:Session}) {
           paused={Boolean(panel||chat||analysis||account||sim!==undefined)} visible={visible} onChat={openChat} onAnalysis={openAnalysis}
           onStart={()=>setPanel({type:"meet"})} onSkip={()=>setLearner({...learner,started:true})} onLesson={startLesson}
           onPlay={()=>openSimulator(0)} onSettings={()=>setPanel({type:"settings"})} remind={preferences.learningReminders}
-          hasReport={games.done.includes(0)} onNavigate={navigate}/>}
+          hasReport={games.done.includes(0)}/>}
         {page==="tasks"&&<CoursePage course={mergedCourse} intent={intent} premium={premium} reduced={reduced} xp={xp}
           legacy={progress.completed} onChange={updateCourse} onLibrary={()=>openStudy()} onAsk={openChat} onPremium={showPremium}
           autoStart={autoStart} onStarted={()=>setAutoStart(false)} onSimulator={openSimulator}/>}

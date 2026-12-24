@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowRight, ArrowUp, BookOpen, ChartNoAxesCombined, History, Play, Sparkles, Target, Wallet, MessageCircle, Gamepad2 } from "lucide-react";
+import { ArrowRight, ArrowUp, BookOpen, ChartNoAxesCombined, History, Play, Sparkles, Target } from "lucide-react";
 import { WindCharacter } from "../components/WindCharacter";
 import { useWindPerformance } from "../hooks/useWindPerformance";
 import { followWindPointer, resetWindGaze } from "../hooks/windRig";
@@ -8,10 +8,10 @@ import type { Learner } from "../mvp/model";
 import type { courseSummary } from "../course/model";
 import { getLearningLevel } from "../data/profile";
 
-export function HomePage({learner,summary,xp,active,reduced,paused,visible,onChat,onAnalysis,onStart,onSkip,onLesson,onPlay,onSettings,remind,hasReport,onNavigate}:{
+export function HomePage({learner,summary,xp,active,reduced,paused,visible,onChat,onAnalysis,onStart,onSkip,onLesson,onPlay,onSettings,remind,hasReport}:{
   learner:Learner;summary:ReturnType<typeof courseSummary>;xp:number;active:boolean;reduced:boolean;paused:boolean;visible:boolean;
   onChat:(prompt?:string)=>void;onAnalysis:()=>void;onStart:()=>void;onSkip:()=>void;onLesson:()=>void;onPlay:()=>void;
-  onSettings:()=>void;remind:boolean;hasReport:boolean; onNavigate:(page:"tasks"|"budget")=>void;
+  onSettings:()=>void;remind:boolean;hasReport:boolean;
 }) {
   const avatar = useRef<SVGSVGElement>(null);
   const [draft,setDraft] = useState("");
@@ -53,12 +53,6 @@ export function HomePage({learner,summary,xp,active,reduced,paused,visible,onCha
       <progress max={range} value={value} aria-label="Опыт до следующего уровня"/>
       <small>{value} / {range} XP</small>
     </section>
-    <div className="m-quick-links" aria-label="Быстрые действия">
-      <button onClick={()=>onNavigate("tasks")}><BookOpen/><span>Обучение</span></button>
-      <button onClick={()=>onNavigate("budget")}><Wallet/><span>Финансы</span></button>
-      <button onClick={onPlay}><Gamepad2/><span>Симулятор</span></button>
-      <button onClick={()=>active?onChat():onSettings()}><MessageCircle/><span>WIND-чат</span></button>
-    </div>
     {!welcome&&<div className="m-continue">
       <button onClick={onLesson}><BookOpen/><span><small>{summary.freeComplete?"Практика":"Продолжи обучение"}</small>{summary.title}</span><ArrowRight/></button>
       <button onClick={onPlay}><Play/><span><small>{hasReport?"Сыграть ещё раз":"Симулятор"}</small>Доживи до зарплаты</span><ArrowRight/></button>
