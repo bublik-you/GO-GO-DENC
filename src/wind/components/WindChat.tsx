@@ -76,7 +76,7 @@ function PracticeChoices({ exercise, selected, active, onAnswer }: {
 
 export function WindChat({ preferences, mode, context, initialMessage, difficulty, personalEntries, motionReduced,
   pageVisible, onStudy, onClose, onAnalysis, covered, aiAvailable, name, premium, personality, onConfirm,
-  onMessage, onNavigate, goal, lastReport, allowHabits }: {
+  onMessage, onNavigate, goal, lastReport, allowHabits, onLogin }: {
   preferences: WindPreferences; mode: ControlMode; context?: WindChatContext; initialMessage?: string; difficulty: Difficulty;
   personalEntries?: readonly LedgerEntry[];
   motionReduced: boolean; pageVisible: boolean; onStudy: (entry?: StudyEntry) => void; onClose: () => void;
@@ -85,6 +85,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
   onNavigate?: (page: Destination | "home") => void;
   onMessage?: () => void;
   aiAvailable?: boolean;
+  onLogin?: () => void;
   premium?: boolean;
   personality?: Personality;
   name?: string;
@@ -378,6 +379,10 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
         <div className="wind-chat-figure"><WindCharacter {...pose} artRef={avatar} activity="engaged" expression={phase} animated={!motionReduced && pageVisible} /></div>
       </div>
       <DialogueSettings value={dialogue} available={!!aiAvailable} disabled={loading}/>
+      {!dialogue.account && getSessionStatus()==="connected" && <div className="wind-guest-notice">
+        <p>Сейчас WIND отвечает в гостевом режиме без ИИ. Войди в аккаунт, чтобы общаться с ИИ, если он доступен на сервере.</p>
+        <button type="button" className="outline-button" onClick={onLogin}>Войти в аккаунт</button>
+      </div>}
       {(!full || offline || dialogue.memoryError) && <details className="wind-diagnostics">
         <summary>{full && !offline ? "Состояние памяти WIND" : "Почему WIND работает без ИИ?"}</summary>
         <p>{!dialogue.account && getSessionStatus()==="timeout" ? "Сервер не ответил вовремя при запуске." :

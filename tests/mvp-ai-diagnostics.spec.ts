@@ -4,6 +4,18 @@ const session={user:{id:"fixture",email:"test@example.invalid"},state:{"denc.mvp
 const permission={terms:"wind-dialogue-v1",enabled:true,decided:true};
 const memory={enabled:false,version:"",turns:[],habit:0,aim:0};
 
+test("connected guest can open sign in from chat",async({page})=>{
+  await page.setViewportSize({width:360,height:740});
+  await page.route("**/api/session",r=>r.fulfill({json:{...session,user:null,state:{}}}));
+  await page.goto("./");
+  await page.getByRole("button",{name:"Пропустить",exact:true}).click();
+  await page.getByRole("button",{name:"Написать WIND",exact:true}).click();
+  const chat=page.getByRole("dialog",{name:"Чат с WIND"});
+  await expect(chat).toContainText("гостевом режиме без ИИ");
+  await chat.getByRole("button",{name:"Войти в аккаунт"}).click();
+  await expect(page.getByRole("dialog",{name:"Войти"})).toBeVisible();
+});
+
 test("memory failure does not hide consent or prevent a real model request",async({page})=>{
   let calls=0;
   await page.setViewportSize({width:360,height:740});

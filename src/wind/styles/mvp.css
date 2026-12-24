@@ -72,7 +72,7 @@ body { background:#10241f; }
 .m-benefits svg { color:#527723; }
 .m-sandbox { border:1px solid var(--line);padding:.7rem;border-radius:.6rem; }
 .m-profile,.m-profile-main,.m-profile-tools { display:grid; gap:1rem; min-width:0; align-content:start; }
-.m-profile-intro { display:grid; grid-template-columns:4.3rem minmax(0,1fr) auto; align-items:center;gap:.75rem; }
+.m-profile-intro { display:grid; grid-template-columns:4.3rem minmax(0,1fr); align-items:center;gap:.75rem; }
 .m-profile-intro p { overflow-wrap:anywhere;color:#d0dfd1;font-size:.88rem; }
 .m-avatar {background:#aaff003b;border-radius:.95rem;padding:.25rem; }
 .m-avatar[data-avatar="1"] { background:#feca5777; }

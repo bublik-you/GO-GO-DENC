@@ -185,6 +185,7 @@ export default function App({initialSession}:{initialSession:Session}) {
         onStudy={openStudy} onClose={()=>setChat(undefined)} onAnalysis={openAnalysis} covered={Boolean(analysis)}
         onConfirm={entry=>saveBatch([entry])} onNavigate={navigate} onMessage={()=>{track("wind");track("wind_first",true);}}
         aiAvailable={!!session.user&&session.ai} premium={premium} personality={learner.persona}
+        onLogin={()=>{setChat(undefined);setAccount("login");}}
         name={learner.name} goal={goals[learner.goal]} lastReport={games.report} allowHabits={enrich}/></ChatErrorBoundary>}
       {analysis&&<FinancialAnalysisDialog entries={ledger.entries} wallets={plan.wallets} initialPeriod={analysis.period} walletId={analysis.wallet}
         onClose={()=>setAnalysis(undefined)}/>}

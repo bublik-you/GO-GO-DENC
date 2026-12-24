@@ -30,8 +30,7 @@ export function Profile({learner,session,summary,xp,games,plan,achievements,onMe
       <header className="m-profile-intro">
         <div className="m-avatar" data-avatar={learner.avatar}><WindCharacter animated={false} emotion="happy"/></div>
         <div><h2>{learner.name||"Гостевой профиль"}</h2>
-          <p>{session.user?.email ?? (hasServer()?"Гостевой профиль":"Гостевой профиль · данные на устройстве")}</p></div>
-        <button className="icon-button" aria-label="Редактировать профиль" onClick={onSettings}><Settings2 size={21}/></button>
+          <p>{session.user?.email ?? (hasServer()?"Гостевой режим":"Данные на устройстве")}</p></div>
       </header>
       {!session.user&&<div className="m-row m-auth-row">
         <button className="primary-button" onClick={()=>onAccount("register")}><UserRound size={18}/> Создать аккаунт</button>
