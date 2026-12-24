@@ -116,11 +116,14 @@ export async function explain({ text, concept, facet, mode, personality, signal,
 
 export function explainError(error: unknown) {
   const key = error instanceof Error ? error.message : "";
-  if (key === "memory_changed") return "Память изменилась в другом окне. Открой чат заново. Пока отвечу локально.";
+  if (key === "origin_denied") return "Сервер отклонил запрос из-за проверки источника. Проверь настройки подключения.";
+  if (key === "consent_required") return "Нужно заново подтвердить согласие на диалог в настройках WIND.";
+  if (key === "not_configured") return "Сервер сообщает, что ИИ не настроен. Проверь настройки сервера.";
+  if (key === "memory_changed") return "Память изменилась в другом окне. Открой чат заново.";
   if (key === "sync") return "Не удалось сверить журнал. Сводка не отправлена.";
-  if (key === "invalid_request") return "Проверь сообщение и убери личные данные. Отвечу локально.";
-  if (key === "daily_limit") return "На сегодня лимит ИИ исчерпан. Продолжим локально.";
-  if (key === "rate_limit" || key === "busy") return "ИИ занят. Пока отвечу локально.";
-  if (key === "auth") return "Для ИИ нужно снова войти. Продолжим локально.";
-  return "ИИ сейчас недоступен. Отвечу локально.";
+  if (key === "invalid_request") return "Проверь сообщение и убери личные данные.";
+  if (key === "daily_limit") return "На сегодня лимит ИИ исчерпан.";
+  if (key === "rate_limit" || key === "busy") return "ИИ занят.";
+  if (key === "auth") return "Для ИИ нужно снова войти.";
+  return "ИИ сейчас недоступен.";
 }

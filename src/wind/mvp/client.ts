@@ -21,6 +21,9 @@ let baseline: Snapshot = {};
 let pending: Promise<boolean> | undefined;
 let timer = 0;
 let connected = false;
+export type SessionStatus = "not_checked" | "static" | "connected" | "network" | "timeout" | "invalid_response" | "denied";
+let sessionStatus:SessionStatus="not_checked";
+export const getSessionStatus = () => sessionStatus;
 let syncError = "";
 const syncEvent = "wind-sync";
 
@@ -62,11 +65,12 @@ export async function api<T>(path: string, body?: unknown, signal?: AbortSignal)
 export const signedIn = () => Boolean(userId);
 export const hasServer = () => connected;
 export async function bootstrap() {
-  if (location.protocol === "file:" || location.hostname.endsWith(".github.io")) return guest;
+  if (location.protocol === "file:" || location.hostname.endsWith(".github.io")) { sessionStatus="static"; return guest; }
   try {
     const data = await api<Session>("session", undefined, AbortSignal.timeout(4500));
-    if (!data || !("user" in data) || typeof data.price !== "number") return guest;
+    if (!data || !("user" in data) || typeof data.price !== "number") { sessionStatus="invalid_response"; return guest; }
     connected = true;
+    sessionStatus="connected";
     if (data.user) {
       userId = data.user.id;
       revision = data.revision;
@@ -74,7 +78,12 @@ export async function bootstrap() {
       baseline = {...state};
     }
     return data;
-  } catch { return guest; }
+  } catch (reason) {
+    sessionStatus=reason instanceof Error && (reason.name==="TimeoutError" || reason.name==="AbortError") ? "timeout" :
+      reason instanceof Error && ["origin_denied","auth"].includes(reason.message) ? "denied" :
+      reason instanceof SyntaxError ? "invalid_response" : "network";
+    return guest;
+  }
 }
 
 const changed = () => Object.keys({...baseline, ...state}).filter((key) => baseline[key] !== state[key]);

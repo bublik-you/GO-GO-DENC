@@ -90,3 +90,9 @@
 .wind-error-screen h1 { font-size:clamp(1.4rem,6vw,2rem); }
 .wind-error-screen p { max-width:32rem; line-height:1.5; }
 .wind-error-screen button { min-height:44px; }
+.wind-diagnostics {flex:none;border:1px solid var(--line);border-radius:.65rem;padding:0 .7rem;font-size:.85rem;}
+.wind-diagnostics summary {min-height:44px;align-content:center;cursor:pointer;font-weight:700;}
+.wind-diagnostics p {margin:.3rem 0;line-height:1.4;}
+.wind-diagnostics button {margin:.4rem 0;}
+.dialog-sheet--wind-chat .sheet-surface:has(.wind-diagnostics[open]) > :not(.sheet-heading,.wind-diagnostics) {display:none;}
+.wind-diagnostics[open] {overflow:auto;min-height:8rem;flex:1 1 auto;padding-bottom:.7rem;}
