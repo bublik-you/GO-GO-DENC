@@ -6,6 +6,9 @@ export default defineConfig({
   // The legacy UI suites remain in the repository as coverage of the old
   // interface. The active suites exercise the corresponding MVP entry points.
   testMatch: ["mvp-*.spec.ts", "personal-finance.spec.ts", "presentation.spec.ts"],
+  // These scenarios mock a same-origin backend. GitHub Pages deliberately
+  // never requests one, so exercise them against the local compiled app.
+  testIgnore: publishedURL ? ["mvp-ai-diagnostics.spec.ts"] : [],
   fullyParallel: false,
   workers: 1,
   timeout: 45000,
