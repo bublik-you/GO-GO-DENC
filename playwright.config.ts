@@ -1,6 +1,10 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 const publishedURL = process.env.PRESENTATION_URL;
 const localURL = "http://127.0.0.1:5173/";
+const device = process.env.WIND_E2E_DEVICE;
+const iphone = device === "iphone";
+const profile = iphone ? devices["iPhone 13"] : device === "android" ? devices["Pixel 7"] : undefined;
+
 export default defineConfig({
   testDir: "./tests",
   // The legacy UI suites remain in the repository as coverage of the old
@@ -14,13 +18,14 @@ export default defineConfig({
   timeout: 45000,
   use: {
     baseURL: publishedURL || localURL,
-    launchOptions: {
+    viewport: { width: 1440, height: 900 },
+    ...profile,
+    launchOptions: iphone ? {} : {
       executablePath:
         process.env.CHROMIUM_PATH ||
         (process.env.PLAYWRIGHT_BUNDLED_BROWSER ? undefined : "/usr/bin/chromium"),
       args: ["--no-sandbox"],
     },
-    viewport: { width: 1440, height: 900 },
   },
   webServer: publishedURL ? undefined : {
     command: process.env.E2E_BUILD

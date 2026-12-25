@@ -10,6 +10,7 @@ export default defineConfig({
   preview: { proxy },
   base: "./",
   build: {
+    target: ["chrome107", "edge107", "firefox104", "safari15"],
     rollupOptions: {
       input: { app: "index.html", presentation: "presentation.html" },
       output: {

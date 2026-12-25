@@ -171,8 +171,16 @@ export function restartSession() {
   location.reload();
 }
 export const profileStore = {
-  keys: () => Object.keys(userId ? state : localStorage),
-  getItem: (key:string) => userId ? state[key] ?? null : localStorage.getItem(key),
+  keys() {
+    if (userId) return Object.keys(state);
+    try { return Object.keys(localStorage); }
+    catch { return []; }
+  },
+  getItem(key: string) {
+    if (userId) return state[key] ?? null;
+    try { return localStorage.getItem(key); }
+    catch { return null; }
+  },
   setItem(key:string, value:string) {
     if (!userId) { localStorage.setItem(key, value); return; }
     if (state[key] === value) return;

@@ -1,3 +1,4 @@
+import { hasServiceWorkerController } from "../pwa/PwaStatus";
 import { DialogueSettings, useDialogue } from "./DialogueSettings";
 import { budgetStep, type Plan } from "../../../server/dialogue-shared.mjs";
 import type { WindGesture } from "../data/windReactions";
@@ -399,7 +400,7 @@ export function WindChat({ preferences, mode, context, initialMessage, difficult
           "Память временно недоступна. Диалог с ИИ доступен без неё."}</p>
         {offline && error && <p>Последний запрос: {error}</p>}
         <p>Вход: {dialogue.account ? "есть" : "нет"}. ИИ в сессии: {aiAvailable ? "доступен" : "недоступен"}. Согласие: {dialogue.permission ? (dialogue.permission.enabled ? "включено" : "выключено") : "не проверено"}. Память: {dialogue.memoryError ? "недоступна" : "без ошибки загрузки"}.</p>
-        <p>Service Worker: {typeof navigator !== "undefined" && navigator.serviceWorker?.controller ? "активен" : "не управляет страницей"}. Безопасное соединение: {window.isSecureContext ? "да" : "нет"}.</p>
+        <p>Service Worker: {hasServiceWorkerController() ? "активен" : "не управляет страницей"}. Безопасное соединение: {window.isSecureContext ? "да" : "нет"}.</p>
         <p>Проверка подключения и настройки выполняется без отправки текста переписки и финансовых записей.</p>
         {dialogue.account && aiAvailable && <button className="outline-button" type="button" disabled={dialogue.busy || loading} onClick={dialogue.retry}>Повторить проверку настроек</button>}
         {!dialogue.account && getSessionStatus()!=="connected" && <button className="outline-button" type="button" onClick={()=>void flush().then(ok=>{if(ok) location.reload();})}>Повторить подключение</button>}

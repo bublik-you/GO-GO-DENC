@@ -1,4 +1,5 @@
-import { AppErrorBoundary } from "./components/AppErrorBoundary";
+import "./behavior/browserCompatibility";
+import { AppErrorBoundary, StartupError } from "./components/AppErrorBoundary";
 import { installAbortCompatibility } from "./behavior/abortCompatibility";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -24,4 +25,9 @@ installAbortCompatibility();
 
 const root = createRoot(document.getElementById("root")!);
 root.render(<div className="m-loading" role="status">Загружаю WIND…</div>);
-void bootstrap().then(session => root.render(<StrictMode><AppErrorBoundary><App initialSession={session}/></AppErrorBoundary></StrictMode>));
+void bootstrap()
+  .then(session => root.render(<StrictMode><AppErrorBoundary><App initialSession={session}/></AppErrorBoundary></StrictMode>))
+  .catch(error => {
+    console.error("WIND startup failed", error);
+    root.render(<StartupError />);
+  });
