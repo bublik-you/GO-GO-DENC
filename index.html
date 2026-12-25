@@ -18,6 +18,10 @@
       .wind-startup-failed { visibility: hidden; animation: wind-startup-show 3s step-end forwards; }
       @keyframes wind-startup-hide { to { visibility: hidden; } }
       @keyframes wind-startup-show { to { visibility: visible; } }
+      @media (prefers-reduced-motion: reduce) {
+        .wind-startup-loading { display: none; }
+        .wind-startup-failed { visibility: visible; animation: none; }
+      }
     </style>
   </head>
   <body>
