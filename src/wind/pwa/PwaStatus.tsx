@@ -7,11 +7,20 @@ import "./pwa.css";
 
 type InstallPrompt = Event & { prompt(): Promise<unknown> };
 const native = (window as Window & { Capacitor?: { isNativePlatform(): boolean } }).Capacitor?.isNativePlatform();
-const webApp = import.meta.env.PROD && !native && isSecureContext && "serviceWorker" in navigator
-  && /^https?:$/.test(location.protocol);
+function getServiceWorker() {
+  try { return navigator.serviceWorker; }
+  catch { return undefined; }
+}
+const serviceWorker = import.meta.env.PROD && !native && window.isSecureContext && /^https?:$/.test(location.protocol)
+  ? getServiceWorker() : undefined;
+
+export function hasServiceWorkerController() {
+  try { return Boolean(getServiceWorker()?.controller); }
+  catch { return false; }
+}
 
 let prompt: InstallPrompt | undefined;
-if (webApp) {
+if (serviceWorker) {
   // The install event often precedes the first visit to Profile.
   window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
@@ -30,7 +39,7 @@ export function InstallAction() {
     window.addEventListener("appinstalled", done);
     return () => window.removeEventListener("appinstalled", done);
   }, []);
-  if (!webApp || installed) return null;
+  if (!serviceWorker || installed) return null;
   async function install() {
     const current = prompt;
     prompt = undefined;
@@ -61,7 +70,7 @@ export function PwaStatus() {
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    if (!webApp) return;
+    if (!serviceWorker) return;
     const controller = new AbortController();
     const { signal } = controller;
     let registration: ServiceWorkerRegistration | undefined;
@@ -81,7 +90,7 @@ export function PwaStatus() {
     window.addEventListener("offline", network, { signal });
     document.addEventListener("visibilitychange", check, { signal });
     const base = new URL("./", document.baseURI);
-    navigator.serviceWorker.register(new URL("sw.js", base), { scope: base.href, updateViaCache: "none" })
+    serviceWorker.register(new URL("sw.js", base), { scope: base.href, updateViaCache: "none" })
       .then(reg => {
         if (signal.aborted) return;
         registration = reg;
@@ -115,11 +124,11 @@ export function PwaStatus() {
       return;
     }
     // Only the tab that requested the update reloads. Other tabs keep their forms.
-    navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
+    serviceWorker?.addEventListener("controllerchange", () => location.reload(), { once: true });
     waiting.postMessage("activate-update");
   }
 
-  if (!webApp || dismissed || (!offline && !waiting)) return null;
+  if (!serviceWorker || dismissed || (!offline && !waiting)) return null;
   return <aside className="wind-update" role="status">
     {offline
       ? <><WifiOff size={18} aria-hidden="true" /><span>Нет сети. Для входа и синхронизации нужен интернет.</span></>

@@ -21,7 +21,7 @@ function scene() {
       const scale=(rand()*.9+.18)*trees;
       return `M${x} ${y+7}l${(-scale*.25).toFixed(1)} 0l${(scale*.12).toFixed(1)} ${(-scale*.5).toFixed(1)}h${(-scale*.04).toFixed(1)}l${(scale*.17).toFixed(1)} ${(-scale*.7).toFixed(1)}l${(scale*.23).toFixed(1)} ${(scale*1.2).toFixed(1)}Z`;
     }).join(""):"";
-    return "M0 910 L"+peaks.join(" ")+" L1600 "+points.at(-1)+" V910 Z "+branches;
+    return "M0 910 L"+peaks.join(" ")+" L1600 "+points[points.length - 1]+" V910 Z "+branches;
   }
   return {stars,ridges:[
     ridge([502,394,489,542,463,538,417,494,538,480,369,455,337,426,345,279,357],87,0),
