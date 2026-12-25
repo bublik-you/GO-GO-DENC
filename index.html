@@ -13,12 +13,21 @@
     <meta name="apple-mobile-web-app-title" content="WIND" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Деньги на ветер</title>
+    <style>
+      .wind-startup-loading { animation: wind-startup-hide 3s step-end forwards; }
+      .wind-startup-failed { visibility: hidden; animation: wind-startup-show 3s step-end forwards; }
+      @keyframes wind-startup-hide { to { visibility: hidden; } }
+      @keyframes wind-startup-show { to { visibility: visible; } }
+    </style>
   </head>
   <body>
     <div id="root">
       <main class="wind-error-screen" style="padding: 1.5rem; color: #fff; background: #102820; font: 1rem system-ui, sans-serif">
-        <p>Открываю WIND…</p>
-        <p>Если WIND не открылся, проверь подключение и <a href="" style="color: inherit; display: inline-flex; align-items: center; min-height: 44px">попробуй снова</a>.</p>
+        <p class="wind-startup-loading" role="status">Открываю WIND…</p>
+        <div class="wind-startup-failed" role="alert">
+          <h1>Не удалось загрузить WIND</h1>
+          <p>Проверь подключение и <a href="" style="color: inherit; display: inline-flex; align-items: center; min-height: 44px">попробуй снова</a>.</p>
+        </div>
       </main>
     </div>
     <script type="module" src="/src/wind/main.tsx"></script>
